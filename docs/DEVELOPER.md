@@ -150,7 +150,7 @@ On first load, `ensureSample()` in `app.js` adds the sample to the library:
 - `original.pdf`
 - one translation record per language, built by `sampleTranslation()` and flagged `bundled`
 
-It runs once per `SAMPLE.version`. Deleting the sample is remembered; the Library offers to add it back.
+It runs once per `SAMPLE.version` and `SAMPLE.rev`. Deleting the sample is remembered, but if no paper at all is stored the Read page seeds it again (`openDefault()`), so there is always something to read.
 
 For a bundled translation, `showTranslated()` first looks for `sample/pdfs/<lang>/<level>.pdf` before compiling. Pre-built PDFs exist for terms-in-English at every 5% share, and for the native and gloss levels at 0%. Other levels, or changed display settings, are compiled as usual.
 
@@ -171,7 +171,7 @@ If the sample source changes, bump `SAMPLE.version` and rebuild everything.
 | `renders` | `paperId\|lang\|levelKey\|opts\|tr.updatedAt` | compiled PDF Blob, nativePct. Stale ones are pruned when a translation changes |
 | `quizzes` | `paperId\|lang` | generated questions |
 
-localStorage keys are prefixed `taper2:`: `settings`, `profiles`, `activeProfile`, `log`, `keys` (only with *Remember keys*), `level:<profile>:<paper|lang>`, `view`, `lastOpen`. Without *Remember keys*, keys live in sessionStorage.
+localStorage keys are prefixed `taper2:`: `settings`, `profiles`, `activeProfile`, `log`, `keys` (only with *Remember keys*), `view`, `lastOpen`, `planV3` (one-time profile tidy-up). The reading level is part of the profile: `level` (null = follow the plan) and `levelCustom`; `started`, `planSource` (`default` / `ai` / `edited`) and `planBasis` record when the plan began and what it was fitted to. Without *Remember keys*, keys live in sessionStorage.
 
 ## Study log
 
@@ -180,9 +180,9 @@ Each row has these columns: `time, profile, week, type, paper, lang, level, nati
 Event types:
 
 - **Papers and translation:** `paper-loaded`, `translate-start`, `translate-done`, `translate-stopped`
-- **Reading:** `open`, `level`, `view`, `read` (seconds, logged when leaving a level/tab/page), `lookup`, `panel`, `checkin`, `quiz-made`, `quiz`
+- **Reading:** `open`, `language`, `level` (changed in My plan), `view`, `read` (seconds, logged when leaving a level/tab/page), `lookup`. Older logs may also hold `panel`, `checkin`, `quiz-made`, `quiz` from the removed side panels
 - **Compiling:** `compiled`, `compile-failed`
-- **Plan and profile:** `plan-ai-draft`, `plan-ai-adjust`, `plan-accepted`, `plan-discarded`, `plan-saved`, `profile`, `profile-saved`
+- **Plan and profile:** `profile`, `profile-saved`, `plan-ai-draft` (the plan fitted on Save my plan; `applied: true`), `plan-saved` (weeks edited by hand), `plan-reset`, `plan-restart`. Older logs may also hold `plan-ai-adjust`, `plan-accepted`, `plan-discarded`
 - **Other:** `download`, `help`, `library-export`, `retranslate`
 
 ## Testing

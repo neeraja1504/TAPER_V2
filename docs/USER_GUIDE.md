@@ -2,7 +2,7 @@
 
 TAPER (Translation-Assisted Progressive English Reading) helps researchers read English papers faster while they learn to read them in English. You give it a paper's LaTeX source. It translates the paper into your language once, then shows it to you at a level that moves toward English week by week. Technical terms always come first: they stay in English from the start, because most of them only really exist in English.
 
-The same help is built into the app: every page has a **?** button, and there is a **Help** tab.
+The same help, with pictures, is built into the app: the **? Help** button at the top right opens help for the page you are on, and there is a **Help** tab.
 
 ---
 
@@ -15,23 +15,88 @@ The same help is built into the app: every page has a **?** button, and there is
   python run.py
   ```
 
-  It opens `http://localhost:8000/index.html`. Keep using the same address and port: your library is stored per address.
+  It opens `http://localhost:8000/index.html`. Keep using the same address and port: your papers are stored per address.
 
 Do not open `index.html` by double-clicking it. Browsers block parts of the app on `file://` pages.
 
-## 2. The sample paper
+There are four tabs: **Read**, **My plan**, **Settings** and **Help**. Almost everything happens on Read.
 
-TAPER comes with a short sample paper (*Grounding Answers in Retrieved Evidence*), already translated into all nine languages, with PDFs ready for every common level. On your first visit it opens in the Reader. It is also in the Library and is pre-selected on the Translate page.
+## 2. Read
 
-- Use it to try levels, the term popups, the glossary and the layout, with no API key and no credits.
-- Switch language with the **Language** menu at the top of the Read page.
-- If you delete it, the Library offers **Add it back**.
+![The Read page](help/read.png)
+
+TAPER opens on **Read**. The first time, it shows a short sample paper (*Grounding Answers in Retrieved Evidence*) that is already translated into all nine languages, so there is nothing to set up. If you ever delete every paper, the sample comes back.
+
+The translation is on the left and the English original on the right.
+
+| Control | What it does |
+|---|---|
+| **Paper** | Switches between your papers. It appears once you have more than one. |
+| **Upload a paper (.zip)** | Adds a paper from its LaTeX source (section 3). |
+| **Language** | Switches the translation. A language marked *not translated yet* opens the offer to translate the paper into it. |
+| **−  +** | Make the pages smaller or larger. Pages start at the width of their panel. |
+| **Download** | Saves the paper at your current reading level as a **PDF** or as **LaTeX source (.zip)**. The .zip includes the fonts; compile it with XeLaTeX (`latexmk -xelatex main.tex`, `tectonic main.tex`, or Overleaf with the XeLaTeX compiler). |
+| **Show only the translation** / **Show only the English original** | At the top of each paper. Gives that paper the whole window; **Show both papers** goes back. |
+
+**Coloured terms** are technical terms: blue when shown in English, amber when translated. Click one to see both languages, with a definition in your language and the English definition underneath.
+
+![A term clicked in the paper](help/term.png)
+
+How much of the paper is in English is your **reading level**. It is shown at the top right (for example *Week 2 of 12: 10% English*). Click it, or open **My plan**, to change it (section 4).
 
 The sample translations were written for this demo and have not been reviewed by native speakers.
 
-## 3. First-time setup
+## 3. Uploading and translating your own paper
 
-### Add a model (Settings)
+1. **Get the LaTeX source.** On arXiv, open the paper, choose *Other formats* (or *TeX Source*), and download the source. If it arrives as `.tar.gz`, unpack it and zip the folder.
+2. On **Read**, press **Upload a paper (.zip)** and choose the file, or drop the .zip anywhere on the page.
+3. If the paper is already translated into the language in the **Language** menu, it opens. Otherwise TAPER shows what it found (size, figures, references), which models it will use, an estimate of calls and tokens, and one button: **Translate into …**.
+
+![A paper that is not translated yet](help/translate.png)
+
+Translating needs a model key, added once in **Settings** (section 5). Until then the button is grey and the message under it says what is missing.
+
+While it works you will see the steps:
+
+| Step | What happens |
+|---|---|
+| Glossary | The translator lists the paper's technical terms, their standard translation and a definition in your language. Always first. |
+| Glossary check | The verifier corrects wrong translations and removes words that are not technical terms. |
+| Translating | Sentences are translated in batches. Equations, citations, references, tables and code are never translated; they are protected and put back exactly. |
+| Checking | Each sentence is checked automatically (protected parts, braces, LaTeX commands) and then by the verifier for meaning, terms and fluency. Sentences that fail go back to the translator (2 retries by default) and are left in English if they still fail. |
+
+**Stop translating** at any time. Finished work is saved; **Resume translating** continues where it stopped. When it finishes, the paper opens.
+
+To read the same paper in another language, pick it in the **Language** menu and press **Translate into …** again. If the zip holds several main `.tex` files, choose the right one in the list that appears.
+
+## 4. My plan
+
+![My plan](help/plan.png)
+
+**Reading level** (top card) is how much of each paper is in English. It has two parts: how technical terms are shown (translated, translated with the English term in brackets, or kept in English) and the share of sentences shown in English. The shortest sentences switch to English first, and once a sentence is English it stays English at higher levels.
+
+- **Follow my plan** raises the level by itself each week.
+- Or pick one level to always use, from *All native* to *All English*.
+- **Custom level…** sets both parts yourself.
+
+A change applies at once and never uses model credits. Go back to Read to see it.
+
+**About you** is filled in once:
+
+1. Your name or participant ID, native language, field, and how many weeks you want to take to reach full English (12 by default).
+2. How hard reading English papers is for you now (the slider).
+3. *Is there anything else the plan should consider?* Answer **Yes** to add a note in your own words.
+4. Press **Save my plan**.
+
+The plan starts on the day you first save it. If a model is set up in Settings, TAPER asks it to fit the weeks to your answers and your note, and shows what it decided. If you change your answers later and save again, it fits the remaining weeks again. Without a model you get the standard plan: technical terms in English in week 1, then an even rise to full English in the last week.
+
+**Week-by-week plan (optional)**, at the bottom, shows every week. There you can edit a week by hand (**Save these weeks**; hand-edited weeks are then kept), **Reset to the standard plan**, or **Restart from week 1 today**.
+
+Several people can share one computer. Use the **Reading as** menu at the top to switch or add readers. Each reader has their own plan; stored papers are shared, so nobody pays twice for the same paper.
+
+## 5. Settings
+
+### Add a model
 
 1. Paste an API key for at least one provider:
 
@@ -44,78 +109,22 @@ The sample translations were written for this demo and have not been reviewed by
    | Custom / local | — | Any OpenAI-compatible server, e.g. Ollama at `http://localhost:11434/v1` (start it with `OLLAMA_ORIGINS=*`) |
 
 2. Choose the **translator** and the **verifier**:
-   - The **translator** writes the glossary and the translation, and drafts plans and quizzes.
-   - The **verifier** checks the glossary and every translated sentence. It can be a different provider.
-3. Press **Test** next to each to make sure the key and model work.
+   - The **translator** writes the glossary and the translation, and fits your plan.
+   - The **verifier** checks the glossary and every translated sentence. It can be a different provider. Untick **Have the verifier model check every translation** to skip checking.
+3. Press **Test this model** next to each to make sure the key and model work.
 
 Keys are kept only in your browser: for this tab by default, or on this device if you tick **Remember keys**. They are sent only to the provider you chose.
 
-### Make your plan (My plan)
+### Papers stored in this browser
 
-1. Enter your name or participant ID, native language, field, start date and number of weeks (12 by default).
-2. Rate how hard reading English papers is for you (1–5).
-3. Press **Draft a plan with AI**. The translator proposes a level for each week, with a short reason. Press **Use this plan**, or **Discard this suggestion**.
-4. Change any week by hand (technical terms, percentage of English sentences, a note), then press **Save weekly plan**.
+Every paper you upload is kept with its translations, so reading it again is free and uploading the same .zip again is recognised.
 
-Your plan is used on the other pages: Translate translates into the plan's language, and Read opens each paper at the plan's level for the current week. The amber **From my plan** strip on Library and Translate shows what is in use, with a **Change my plan** button.
+- **Delete** removes a paper and all its translations.
+- **Back up all papers (.zip)** saves everything (sources, translations, original PDFs) to one file. **Restore from a backup** adds such a file back, here or in another browser.
 
-Later, open **Adjust with AI**, say how it is going ("week 3 was too fast"), and TAPER suggests changes for the remaining weeks. Nothing changes until you accept.
+Papers live in your browser. Clearing site data deletes them, so make a backup now and then.
 
-Several people can share one computer. Use the **Reader** menu in the header to switch or add readers. Each reader has their own plan; the library is shared, so nobody pays twice for the same paper.
-
-## 4. Translating a paper (Translate)
-
-1. **Get the LaTeX source.** On arXiv, open the paper, choose *Other formats* (or *TeX Source*), and download the source. If it arrives as `.tar.gz`, unpack it and zip the folder.
-2. Drop the `.zip` on the page, or press **Use the sample paper**.
-3. Check what TAPER found: title, main file, number of sentences, figures and bibliography. If the zip holds several main files, choose the right one.
-4. (Optional) Add the original PDF. Otherwise TAPER compiles the original from the source.
-5. Choose the language and press **Translate**.
-
-You will see the steps:
-
-| Step | What happens |
-|---|---|
-| Glossary | The translator lists the paper's technical terms, their standard translation and a short definition. Always first. |
-| Glossary check | The verifier corrects wrong translations and removes words that are not technical terms. |
-| Translating | Sentences are translated in batches. Equations, citations, references, tables and code are never translated; they are protected and put back exactly. |
-| Checking | Each sentence is checked automatically (protected parts, braces, LaTeX commands) and then by the verifier for meaning, terms and fluency. |
-| Retries | Sentences that fail go back to the translator with the reviewer's notes (2 retries by default). |
-
-**Cancel** at any time. Finished work is saved; **Resume** continues where it stopped. An estimate of model calls and tokens is shown before you start.
-
-If you upload a paper that is already in your library, TAPER says so and opens it without new calls.
-
-## 5. Reading (Reader)
-
-- The **translated PDF** fills most of the window; the **English original** is beside it.
-  - **Show: Both papers / Translation only / English original only** chooses which papers you see.
-  - The button at the top of each paper shows only that paper, or brings both back.
-  - **Hide controls** hides the menus so the paper fills the window. Scrolling down the paper does this too; scroll back to the top, press **Show controls**, or press Esc to bring them back.
-  - **−  Fit  +** zoom.
-- **Level** sets how much is in English:
-  - presets from *All native* to *All English*
-  - The first choice in **Reading level** is your plan's level for the week; **Back to my plan's level** returns to it
-  - **Custom level…** sets the technical-term mode and the exact percentage of English sentences
-
-  The shortest sentences switch to English first, and once a sentence is English it stays English at higher levels. Each level is compiled once and kept, and **changing level never uses model credits**.
-- **Coloured terms**: blue is an English technical term, amber is a translated term. Click one to see both languages and a definition in your language (the English definition is underneath).
-- **Download** saves the current level as a **PDF** or as **LaTeX source (.zip)**. The .zip includes the fonts; compile it with XeLaTeX (`latexmk -xelatex main.tex`, `tectonic main.tex`, or Overleaf with the XeLaTeX compiler).
-- **Glossary**: every technical term in the paper, searchable. **Download CSV** to make flashcards (Anki, Quizlet).
-- **Translation quality report**: what the verifier corrected, any sentences it flagged, any sentences left in English because they failed the checks, and the tokens used. **Translate … again** retries just those sentences.
-- **Check my understanding** (optional): rate how the level felt, or make a short quiz (questions in English with your language underneath). Nothing pops up on its own and nothing is required.
-
-## 6. Library
-
-Every paper and language you have translated, with its status, models, tokens used and compiled levels.
-
-- **Read in**: choose a language from the menu on a paper's card and it opens in that language, free. **Open in …** opens it in your own language. An unfinished translation in the menu opens the Translate page to resume it.
-- **Translation details** lists each language's status, models, tokens used and compiled levels, with **Resume** and **Delete**.
-- **Translate into another language** reuses the paper.
-- **Back up library (.zip)** saves everything (sources, translations, original PDFs, quizzes) to one .zip. Use it as a backup or to move to another browser. **Restore from a backup** merges such a file back.
-
-The library lives in your browser. Clearing site data deletes it, so export now and then.
-
-## 7. Compiling: what you need
+## 6. Compiling: what you need
 
 The translated paper is compiled with XeLaTeX. There are two ways:
 
@@ -135,36 +144,35 @@ Install a compiler:
 - Windows: MiKTeX or TeX Live, or Tectonic
 - Linux: `sudo apt install latexmk texlive-xetex texlive-latex-extra`, or Tectonic
 
-## 8. Study data
+## 7. Study data
 
 TAPER logs, per reader and week, in the background (there is no tab for it):
 
 - opening papers
-- level and layout changes
+- reading level and layout changes
 - reading time
 - term lookups
-- optional check-ins and quizzes
-- plan drafts, edits and acceptances
+- plan saves and changes
 - compiles and downloads
 
 Export it from **Settings → Study data** (**Download the log (CSV)** or **Download the log (JSON)**) after each session; **View the log** shows the rows. API keys and paper text are never logged.
 
-## 9. Troubleshooting
+## 8. Troubleshooting
 
 | Problem | What to do |
 |---|---|
-| "Add your … API key" | Settings → paste the key for the provider you selected |
+| The Translate button is grey | Read the message under it. Usually: Settings → paste the key for the provider you selected |
 | 401 / 403 | Key wrong, expired, or out of credit |
 | 429 | Rate limit. TAPER waits and retries; lower *Parallel requests* in Settings if it keeps happening |
 | "No main .tex file found" | The zip needs a `.tex` with `\documentclass` and `\begin{document}` |
-| Compile failed | Read the log excerpt shown. Convert EPS figures to PDF; use the local helper or Overleaf for unusual packages; you can always download the LaTeX .zip |
-| Original failed to compile | Upload the original PDF (e.g. from arXiv) with **Upload the original PDF** |
+| Compile failed | Read the log excerpt shown. Convert EPS figures to PDF; use the local helper or Overleaf for unusual packages; you can always download the LaTeX source |
+| Original failed to compile | Upload the original PDF (e.g. from arXiv) with **Upload the original PDF instead** |
 | Ollama gives a network error | Start Ollama with `OLLAMA_ORIGINS=*` |
 | Blank page | Use `python run.py` or the web address, not a `file://` page |
-| Library is empty | Browser storage was cleared, or you are on a different port or address. Import your last export |
+| My papers are gone | Browser storage was cleared, or you are on a different port or address. Restore your last backup in Settings |
 
-## 10. Good to know
+## 9. Good to know
 
-- Machine translation is a starting point. Use the report, and have a native speaker check papers used in a study.
+- Machine translation is a starting point. Have a native speaker check papers used in a study.
 - Paper text goes only to the model provider you chose. Fonts and TeX files come from public CDNs.
 - Right-to-left languages (Arabic, Persian, Hebrew) are not supported yet.

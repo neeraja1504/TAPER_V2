@@ -145,7 +145,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .reader-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .empty-state { padding: 40px 16px; text-align: center; color: var(--muted); }
 .reader-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.toolbar { display: grid; gap: 6px; padding: 6px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 7px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .tb-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-width: 0; }
 .tb-title { flex: 1 1 220px; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .tb-title h2 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 80px; }
@@ -166,14 +166,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .seg button { border: 0; background: var(--surface); padding: 4px 10px; font-size: 13px; cursor: pointer; border-right: 1px solid var(--line); }
 .seg button:last-child { border-right: 0; }
 .seg button[aria-pressed="true"] { background: var(--english-soft); color: var(--english); font-weight: 600; }
-.rd-status { display: flex; gap: 12px; align-items: center; padding: 3px 16px; background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; }
-.rd-status .status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 13px; }
-.rd-status .btn { flex: none; }
-.slim-title { display: none; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 60px; max-width: 45%; }
-/* controls hidden: only this thin bar stays above the papers */
-body.rd-slim[data-tab="reader"] header.top, body.rd-slim[data-tab="reader"] .toolbar { display: none; }
-body.rd-slim[data-tab="reader"] .slim-title { display: block; }
-.share-bar { flex: none; }
 .share-bar { width: 140px; height: 8px; border-radius: 99px; background: var(--english-chip); overflow: hidden; }
 .share-bar div { height: 100%; background: var(--native); width: 0; transition: width .3s; }
 .panes { flex: 1; min-height: 0; display: grid; gap: 0; position: relative; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
@@ -279,3 +271,31 @@ td.detail { white-space: normal; min-width: 240px; font-family: var(--font-mono)
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 50; max-width: calc(100vw - 32px); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---- Read: one row of controls (paper, upload, language · zoom, download), then the papers ---- */
+.toolbar #paperSel { max-width: 340px; }
+.toolbar .status:empty { display: none; }
+.tb-tools { display: flex; align-items: center; gap: 8px; }
+.btn.disabled { opacity: .5; pointer-events: none; }
+.reader-view.drag-over { outline: 3px dashed var(--english); outline-offset: -6px; }
+.tr-panel { flex: 1; min-height: 0; overflow: auto; padding: 24px 16px 48px; }
+.tr-panel .card { max-width: 760px; margin: 0 auto; }
+.tr-panel h2 { font-size: 19px; line-height: 1.35; }
+
+/* ---- My plan: short and narrow ---- */
+.wrap.narrow { max-width: 760px; }
+.range-ends { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+details.advanced > summary { cursor: pointer; font-weight: 600; color: var(--english); }
+details.advanced:not([open]) { padding-top: 12px; padding-bottom: 12px; }
+
+/* ---- Settings: stored papers ---- */
+.stored-list { display: grid; gap: 6px; }
+.stored-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.stored-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.stored-main .meta { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+
+/* ---- Help: screenshots ---- */
+.help-content figure { margin: 4px 0; display: grid; gap: 4px; }
+.help-content figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.help-content figcaption { font-size: 13px; color: var(--muted); }
+

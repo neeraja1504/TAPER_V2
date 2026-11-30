@@ -62,7 +62,10 @@ export class PdfView {
   async renderPage(div) {
     if (div.dataset.done === String(this.curScale) || !this.doc) return;
     div.dataset.done = String(this.curScale);
-    const page = await this.doc.getPage(+div.dataset.n);
+    const doc = this.doc;
+    let page;
+    try { page = await doc.getPage(+div.dataset.n); } catch { return; }
+    if (doc !== this.doc) return;
     const vp = page.getViewport({ scale: this.curScale });
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const c = document.createElement("canvas");
@@ -100,5 +103,13 @@ export class PdfView {
     } catch { /* unknown destination */ }
   }
   setZoom(z) { this.zoom = z; this.layout(); }
-  zoomBy(f) { this.zoom = Math.max(0.3, Math.min(4, (this.zoom === "fit" ? this.curScale : this.zoom) * f)); this.layout(); }
+  /* Pages start at the width of their panel ("fit"). Zooming back to about that size returns to fit,
+     so the pages follow the panel again when the window changes. */
+  zoomBy(f) {
+    if (!this.doc) return;
+    const was = this.zoom; this.zoom = "fit"; const fit = this.scale(); this.zoom = was;
+    const z = Math.max(0.3, Math.min(4, (was === "fit" ? this.curScale : was) * f));
+    this.zoom = Math.abs(z / fit - 1) < 0.07 ? "fit" : z;
+    this.layout();
+  }
 }

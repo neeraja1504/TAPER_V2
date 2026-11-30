@@ -91,13 +91,13 @@ function createTaperLatexForm() {
     .setHelpText(
       "Open the translator in a new tab and spend about 10 minutes with it:\n" + TAPER_URL + "\n\n" +
       "1. Settings: paste the API key the study team gave you (or your own) and keep the suggested models.\n" +
-      "2. My plan: enter your Participant ID and language, then press \"Draft a plan with AI\" and look at the plan. You can edit it.\n" +
-      "3. Translate: press \"Use the sample paper\" (or upload a paper's LaTeX .zip from arXiv) and press Start translating.\n" +
-      "4. Reader: the translated PDF is large on the left, the English original on the right. " +
-      "Try at least 3 levels, click a few coloured technical terms, and try the Both papers / Translation only / English original only buttons.\n" +
-      "5. Open the Glossary of terms and the Translation quality report, and, if you like, \"Check my understanding\".\n" +
-      "6. Go to the Library and open the paper again: this costs nothing.\n\n" +
-      "Use the ? buttons whenever something is unclear. Then come back to this form."
+      "2. My plan: enter your Participant ID and language, answer the questions and press \"Save my plan\".\n" +
+      "3. Read: the sample paper is already there. To try your own, press \"Upload a paper (.zip)\" (a paper's LaTeX source from arXiv) and then \"Translate into ...\".\n" +
+      "4. The translation is on the left, the English original on the right. Click a few coloured technical terms, " +
+      "and try the \"Show only the translation\" button at the top of the paper.\n" +
+      "5. Go to My plan and change the Reading level at least 3 times, going back to Read each time to see the paper change.\n" +
+      "6. Change the Language at the top of Read: the sample paper opens in the new language at no cost.\n\n" +
+      "Use the ? Help button whenever something is unclear. Then come back to this form."
     );
 
   form.addMultipleChoiceItem().setTitle("Did you open the translator and try it?")
@@ -145,17 +145,14 @@ function createTaperLatexForm() {
   form.addGridItem().setTitle("How useful was each feature?")
     .setRows([
       "Choosing my own language",
-      "The weekly plan drafted by the AI",
-      "Editing my plan",
-      "The level selector and fine-tuning",
-      "Seeing the translated PDF large with the English original beside it",
-      "Maximising / minimising the two PDFs",
-      "Clicking a term to see both languages",
-      "The glossary (and flashcard download)",
-      "The verification report",
-      "The library of past translations",
-      "\"Check my understanding\" (ratings and quiz)",
-      "The help (?) buttons and Help page"
+      "The plan fitted to my answers",
+      "Changing my reading level in My plan",
+      "Seeing the translated PDF with the English original beside it",
+      "Showing only one of the two PDFs",
+      "Clicking a term to see both languages and a definition",
+      "Uploading and translating my own paper",
+      "Switching between my papers and languages",
+      "The ? Help button and Help page"
     ])
     .setColumns(["Not useful", "A little useful", "Useful", "Very useful", "Didn't try it"])
     .setRequired(true);

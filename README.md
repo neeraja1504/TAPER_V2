@@ -6,8 +6,9 @@ TAPER translates an English research paper, written in LaTeX, into a researcher'
 - **An LLM translates, a second LLM verifies.** Pick the provider and model for each: Anthropic, OpenAI, Google Gemini, OpenRouter, or a local model such as Ollama.
 - **One translation, every level.** The paper is translated once per language. Each weekly level (how terms are shown, what share of sentences is in English) is rebuilt locally, so it costs no extra credits.
 - **A weekly plan** that the LLM drafts and adjusts, and the reader edits.
-- **Reader:** the compiled translated PDF large, the English original beside it, minimise and maximise either one, click a technical term to see both languages.
-- **Library** of past translations: reopen any paper for free, export or import everything.
+- **Read:** one page to upload a paper, choose a language, translate it if needed and read it: the translated PDF beside the English original, click a technical term to see both languages with a definition in yours.
+- **My plan:** your language and your reading level. The level rises by itself each week, or you set it.
+- **Stored papers:** every paper is kept in the browser, so reopening it is free; back up or restore everything in Settings.
 - **Help** on every page (**?**), a Help tab, and guides in [docs/](docs/).
 - **Study log** kept in the background (export as CSV/JSON from Settings → Study data) and a feedback Google Form for the course study.
 
@@ -31,8 +32,8 @@ If MacTeX/TeX Live (latexmk + XeLaTeX) or [Tectonic](https://tectonic-typesettin
 The app opens with a **sample paper that is already translated** into all nine languages, with ready-made PDFs, so you can try the reader with no API key. To translate your own papers:
 
 1. **Settings:** paste an API key and choose a translator and a verifier model.
-2. **My plan:** set your language, start date and weeks, then draft a plan.
-3. **Translate:** upload a LaTeX .zip, or use the sample paper.
+2. **My plan:** set your language and how many weeks you want, then save.
+3. **Read:** press **Upload a paper (.zip)** and then **Translate into …**.
 
 ## Publish on GitHub Pages
 

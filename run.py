@@ -177,7 +177,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.json(200, result)
 
     def log_message(self, fmt, *args):
-        if "/api/" in (args[0] if args else ""):
+        if "/api/" in str(args[0] if args else ""):
             return
         super().log_message(fmt, *args)
 
