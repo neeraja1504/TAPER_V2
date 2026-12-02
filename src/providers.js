@@ -73,7 +73,9 @@ async function callOnce(cfg, req, signal) {
     const body = {
       model, max_tokens: req.maxTokens || 16000,
       system: req.system,
-      messages: [{ role: "user", content: req.prompt }],
+      messages: [{ role: "user", content: req.images?.length
+        ? [...req.images.map(im => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data } })), { type: "text", text: req.prompt }]
+        : req.prompt }],
       ...(EFFORT_MODELS.test(model) && cfg.effort ? { output_config: { effort: cfg.effort } } : {}),
       ...(fallback ? { fallbacks: "default" } : {})
     };
@@ -98,8 +100,8 @@ async function callOnce(cfg, req, signal) {
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: req.system }] },
-        contents: [{ role: "user", parts: [{ text: req.prompt }] }],
-        generationConfig: { responseMimeType: "application/json" }
+        contents: [{ role: "user", parts: [...(req.images || []).map(im => ({ inline_data: { mime_type: im.mime, data: im.data } })), { text: req.prompt }] }],
+        ...(req.raw ? {} : { generationConfig: { responseMimeType: "application/json" } })
       })
     }, signal, cfg.fetch);
     const cand = data.candidates?.[0];
@@ -115,8 +117,10 @@ async function callOnce(cfg, req, signal) {
     headers: { ...openAIHeaders(apiKey), ...(provider === "openrouter" ? { "x-title": "TAPER" } : {}) },
     body: JSON.stringify({
       model,
-      messages: [{ role: "system", content: req.system }, { role: "user", content: req.prompt }],
-      ...(provider === "openai" ? { response_format: { type: "json_object" } } : {})
+      messages: [{ role: "system", content: req.system }, { role: "user", content: req.images?.length
+        ? [{ type: "text", text: req.prompt }, ...req.images.map(im => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data}` } }))]
+        : req.prompt }],
+      ...(provider === "openai" && !req.raw ? { response_format: { type: "json_object" } } : {})
     })
   }, signal, cfg.fetch);
   const ch = data.choices?.[0];

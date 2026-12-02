@@ -47,9 +47,15 @@ const DEF_CMDS = new Set(["def", "gdef", "edef", "xdef"]);
 
 /* ---------- text decoding ---------- */
 export function decodeText(bytes) {
-  if (typeof bytes === "string") return bytes;
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-  catch { return new TextDecoder("latin1").decode(bytes); }
+  let text;
+  if (typeof bytes === "string") text = bytes;
+  else {
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+    catch { text = new TextDecoder("latin1").decode(bytes); }
+  }
+  // Sources written on Windows end lines with CR LF. The parser works line by line on LF, and a stray CR
+  // made it miss whole commands (a \bibliography line, for one), so line endings are made uniform here.
+  return text.replace(/\r\n?/g, "\n").replace(/^﻿/, "");
 }
 
 /* ---------- comments ---------- */

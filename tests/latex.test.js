@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, splitSentences, stripComments, flatten, restore, segment, PH_RE } from "../src/latex.js";
+import { parseProject, splitSentences, stripComments, flatten, restore, segment, decodeText, PH_RE } from "../src/latex.js";
 import { readSample } from "./helpers.js";
 
 const rebuild = doc => doc.items.map(it => it.t === "raw" ? it.s : it.sents.map(s => restore(s.en, doc.ph) + s.sep).join("")).join("");
@@ -27,10 +27,25 @@ test("math, citations, refs and tables never reach the translator", () => {
 test("rebuilding the English reproduces the flattened source (comments aside)", () => {
   const files = readSample();
   const doc = parseProject(files);
-  const dec = b => new TextDecoder().decode(b);
+  const dec = b => decodeText(b);   // as the parser reads files: line endings made uniform
   const flat = flatten("main.tex", { "main.tex": dec(files["main.tex"]), "sections/intro.tex": dec(files["sections/intro.tex"]) });
   const norm = s => s.replace(/%\n[ \t]*/g, "");
   assert.equal(norm(rebuild(doc)), norm(flat));
+});
+
+test("a source saved with Windows line endings parses the same as one with Unix line endings", () => {
+  const files = readSample();
+  const lf = {}, crlf = {};
+  for (const [p, v] of Object.entries(files)) {
+    if (!/\.(tex|bbl|bib)$/.test(p)) { lf[p] = crlf[p] = v; continue; }
+    const text = decodeText(v);
+    lf[p] = new TextEncoder().encode(text);
+    crlf[p] = new TextEncoder().encode(text.replace(/\n/g, "\r\n"));
+  }
+  const a = parseProject(lf), b = parseProject(crlf);
+  assert.deepEqual(b.sents.map(s => s.en), a.sents.map(s => s.en));
+  assert.equal(rebuild(b), rebuild(a));
+  assert.match(rebuild(b), /\\bibliography\{refs\}/);
 });
 
 test("sentence splitting respects abbreviations, initials and braces", () => {

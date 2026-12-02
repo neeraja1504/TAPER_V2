@@ -8,6 +8,7 @@ Usage:
 
 Standard library only. Endpoints (localhost only):
     GET  /api/health    {"taper": 2, "engines": [...]}
+    GET  /api/arxiv?id= the LaTeX source of an arXiv paper (arXiv does not let web pages download it directly)
     POST /api/compile   {"main": "main.tex", "engine": "xelatex"|"pdflatex", "files": {path: base64}}
                         -> {"ok": true, "pdf": base64, "log": "...", "engine": "..."}
 
@@ -25,12 +26,18 @@ import socket
 import subprocess
 import sys
 import tempfile
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 import webbrowser
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent
 PAGE = "index.html"
 MAX_BODY = 300 * 1024 * 1024
+MAX_SOURCE = 150 * 1024 * 1024
+ARXIV_ID = re.compile(r"^(\d{4}\.\d{4,5}|[a-z][a-z-]+(\.[A-Z]{2})?/\d{7})(v\d+)?$")
 TIMEOUT = 420
 EXTRA_DIRS = ["/Library/TeX/texbin", "/usr/local/texlive/2026/bin/universal-darwin", "/usr/local/texlive/2025/bin/universal-darwin",
               "/usr/local/texlive/2026/bin/x86_64-linux", "/usr/local/texlive/2025/bin/x86_64-linux",
@@ -158,7 +165,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/health":
             return self.json(200, {"taper": 2, "engines": engines(self.tools)})
+        if self.path.startswith("/api/arxiv?"):
+            return self.arxiv_source()
         return super().do_GET()
+
+    def arxiv_source(self):
+        """Fetches https://arxiv.org/e-print/<id> for the page. Only a well-formed arXiv number is accepted, so this
+        cannot be pointed at any other address."""
+        paper = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("id") or [""])[0]
+        if not ARXIV_ID.match(paper):
+            return self.json(400, {"ok": False, "error": "Not an arXiv number."})
+        try:
+            req = urllib.request.Request("https://arxiv.org/e-print/" + paper, headers={"User-Agent": "TAPER-reader/2"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read(MAX_SOURCE + 1)
+        except urllib.error.HTTPError as e:
+            return self.json(e.code if e.code in (403, 404) else 502, {"ok": False, "error": f"arXiv answered {e.code}."})
+        except Exception as e:
+            return self.json(502, {"ok": False, "error": f"Could not reach arXiv: {e}"})
+        if len(data) > MAX_SOURCE:
+            return self.json(413, {"ok": False, "error": "The source is too large."})
+        print(f"  arXiv source {paper}: {len(data) // 1024} KB")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_POST(self):
         if self.path != "/api/compile":

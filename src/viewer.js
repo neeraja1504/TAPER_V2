@@ -7,6 +7,50 @@ const WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker
 let libP = null;
 const lib = () => libP || (libP = import(/* @vite-ignore */ PDFJS).then(m => { m.GlobalWorkerOptions.workerSrc = WORKER; return m; }).catch(e => { libP = null; throw e; }));
 
+/* The text of a PDF's first page (used to find the arXiv number stamped in the margin). */
+export async function pdfFirstPageText(bytes) {
+  const pdfjs = await lib();
+  const doc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+  try { return (await (await doc.getPage(1)).getTextContent()).items.map(i => i.str).join(" "); }
+  finally { doc.destroy(); }
+}
+
+/* Opens a PDF for reading its pages one by one (used when a paper has no LaTeX source). */
+export async function openPdf(bytes) {
+  const pdfjs = await lib();
+  const doc = await pdfjs.getDocument({ data: bytes.slice(0) }).promise;
+  return {
+    numPages: doc.numPages,
+    async title() { try { return String((await doc.getMetadata()).info?.Title || "").trim(); } catch { return ""; } },
+    /* A picture of page n (longest side about maxSide pixels) and its text layer. */
+    async page(n, maxSide = 1568) {
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2.5, maxSide / Math.max(base.width, base.height)) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const text = (await page.getTextContent()).items.map(i => i.str + (i.hasEOL ? "\n" : " ")).join("");
+      return { canvas, text };
+    },
+    /* Where the text of page n sits, in PDF points with y measured from the top: used to copy the page setup
+       (paper size, margins, columns, font size and typeface) of a paper that has no LaTeX source. */
+    async layout(n) {
+      const page = await doc.getPage(n);
+      const view = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      try { await page.getOperatorList(); } catch { /* font names are a bonus */ }
+      const fontName = id => { try { return page.commonObjs.get(id)?.name || ""; } catch { return ""; } };
+      const items = content.items.filter(i => i.str && i.str.trim() && i.height > 0).map(i => ({
+        x: i.transform[4], y: view.height - i.transform[5] - i.height, w: i.width, h: i.height, chars: i.str.length, font: fontName(i.fontName) }));
+      return { width: view.width, height: view.height, items };
+    },
+    destroy() { try { doc.destroy(); } catch { /* already closed */ } }
+  };
+}
+
 export class PdfView {
   constructor(el, { onTerm, onLink } = {}) {
     this.el = el; this.onTerm = onTerm; this.onLink = onLink;

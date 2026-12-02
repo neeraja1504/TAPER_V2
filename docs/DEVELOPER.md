@@ -38,6 +38,9 @@ So moving up a week, or reopening a paper, costs no LLM calls. Levels are also c
 | `src/app.js` | UI wiring: library, translate, reader, plan, settings, study data, help |
 | `src/latex.js` | Parsing: comments, main-file detection, `\input` flattening, segmentation into raw LaTeX and prose blocks, placeholders, sentence splitting |
 | `src/assemble.js` | Builds the translated `.tex` for a level: term rendering, escaping, local checks, XeLaTeX compatibility, per-language font setup, `\taperterm` macro, project files |
+| `src/archive.js` | What a reader uploads: sniffs zip / gzip / tar / PDF / .tex from the first bytes, unpacks tar and gzip, finds the arXiv number of a PDF |
+| `src/pdfsource.js` | Papers with no LaTeX source: the prompt that has the model write one PDF page as LaTeX, cleaning and safety-filtering what comes back, figure crops, joining pages into a project |
+| `src/help/` | The reader-facing help topics in each language (see its README) |
 | `src/pipeline.js` | Glossary → check → translate → verify → retry → finalise; resumable; usage accounting; cost estimate |
 | `src/prompts.js` | Every prompt (glossary, glossary check, translate, verify, plan, plan adjustment, quiz) |
 | `src/providers.js` | Provider adapters, retries, JSON parsing, model listing |

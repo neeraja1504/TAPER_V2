@@ -2,7 +2,7 @@
 
 TAPER translates an English research paper, written in LaTeX, into a researcher's own language, then moves them toward reading it in English over a set number of weeks. Technical terms come first: from week 1 they stay in English, because most of them only exist in English anyway.
 
-- **Upload the paper's LaTeX source** (.zip, e.g. from arXiv). Equations, figures, tables, citations and references are kept exactly.
+- **Upload the paper's PDF.** For an arXiv paper TAPER fetches the LaTeX source itself, so equations, figures, tables, citations and references are kept exactly. For any other PDF the translator model reads the pages and rebuilds the paper. LaTeX source can also be uploaded directly (.tar.gz as arXiv gives it, .zip, .tex).
 - **An LLM translates, a second LLM verifies.** Pick the provider and model for each: Anthropic, OpenAI, Google Gemini, OpenRouter, or a local model such as Ollama.
 - **One translation, every level.** The paper is translated once per language. Each weekly level (how terms are shown, what share of sentences is in English) is rebuilt locally, so it costs no extra credits.
 - **A weekly plan** that the LLM drafts and adjusts, and the reader edits.
@@ -33,7 +33,7 @@ The app opens with a **sample paper that is already translated** into all ten la
 
 1. **Settings:** paste an API key and choose a translator and a verifier model.
 2. **My plan:** set your language and how many weeks you want, then save.
-3. **Read:** press **Upload a paper (.zip)** and then **Translate into …**.
+3. **Read:** press **Upload a paper**, choose its PDF, and then **Translate into …**.
 
 ## Publish on GitHub Pages
 

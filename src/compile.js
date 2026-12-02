@@ -47,7 +47,7 @@ const b64 = bytes => {
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const toBytes = v => typeof v === "string" ? new TextEncoder().encode(v) : v;
 
-function helperBase(settings) {
+export function helperBase(settings) {
   const u = (settings.localUrl || "").trim().replace(/\/+$/, "");
   return u || (typeof location !== "undefined" ? location.origin : "");
 }
@@ -136,9 +136,10 @@ export async function compileProject({ files, main, engine, bib, settings = {}, 
 }
 
 /* Font files for a language, cached with the Cache API so they download once. */
-export async function fetchFonts(langCode, onStatus) {
+/* tex: the translated source. When given, only the font families it actually names are fetched. */
+export async function fetchFonts(langCode, onStatus, tex) {
   const out = {};
-  const list = LANGS[langCode]?.fonts || [];
+  const list = (LANGS[langCode]?.fonts || []).filter(f => !tex || !f.family || tex.includes(`\\setmainfont{${f.family}}`));
   if (!list.length) return out;
   let cache = null;
   try { cache = await caches.open("taper-fonts-v1"); } catch { /* no Cache API (file:// or private mode) */ }
@@ -146,7 +147,7 @@ export async function fetchFonts(langCode, onStatus) {
     let res = cache ? await cache.match(f.url) : null;
     if (!res) {
       onStatus?.(`Downloading font ${f.file}…`);
-      res = await fetch(f.url);
+      res = await fetch(new URL(f.url, typeof location !== "undefined" ? location.href : undefined));
       if (!res.ok) throw new Error(`Could not download the font ${f.file} (${res.status}).`);
       if (cache) await cache.put(f.url, res.clone());
     }

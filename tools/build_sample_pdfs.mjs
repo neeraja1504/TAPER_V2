@@ -19,7 +19,8 @@ import { SAMPLE, sampleTranslation } from "../src/sample.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
-const which = cmd => { try { return execFileSync("/bin/sh", ["-c", `command -v ${cmd}`]).toString().trim(); } catch { return null; } };
+const win = process.platform === "win32";
+const which = cmd => { try { return execFileSync(win ? "where" : "/bin/sh", win ? [cmd] : ["-c", `command -v ${cmd}`]).toString().split(/\r?\n/)[0].trim() || null; } catch { return null; } };
 const tectonic = arg("--tectonic") || which("tectonic");
 const latexmk = !tectonic && which("latexmk");
 if (!tectonic && !latexmk) { console.error("Install Tectonic or latexmk + XeLaTeX, or pass --tectonic PATH."); process.exit(1); }
@@ -40,6 +41,7 @@ fs.mkdirSync(cacheDir, { recursive: true });
 async function fonts(lang) {
   const out = {};
   for (const f of LANGS[lang].fonts) {
+    if (!/^https?:/.test(f.url)) { out[f.file] = new Uint8Array(fs.readFileSync(path.join(ROOT, f.url))); continue; }   // shipped with the site
     const p = path.join(cacheDir, f.file);
     if (!fs.existsSync(p)) {
       const r = await fetch(f.url);

@@ -37,7 +37,7 @@
   <section id="view-reader" class="view reader-view">
     <div class="toolbar" id="rdBar">
       <label class="field inline" id="paperField" hidden><span class="label">Paper</span><select id="paperSel" aria-label="Paper to read"></select></label>
-      <label class="btn" id="uploadBtn" title="Upload a paper's LaTeX source as a .zip (arXiv: Other formats, Download source). You can also drop the file on this page.">Upload a paper (.zip)<input type="file" id="zipInput" accept=".zip,application/zip" hidden></label>
+      <label class="btn" id="uploadBtn" title="Upload a paper's PDF from arXiv, or its LaTeX source (.zip, .tar.gz, .tar, .gz or .tex). You can also drop the file on this page.">Upload a paper<input type="file" id="zipInput" accept=".pdf,.zip,.gz,.tgz,.tar,.tex,application/pdf,application/zip,application/gzip,application/x-gzip,application/x-tar" hidden></label>
       <label class="field inline"><span class="label">Language</span><select id="rdLangSel" aria-label="Language to read the paper in"></select></label>
       <span class="status" id="zipStatus" role="status"></span>
       <span class="spacer"></span>
@@ -72,6 +72,7 @@
         </div>
         <div id="progressCard" hidden>
           <ol class="stages" id="stageList">
+            <li data-stage="read" id="stageRead" hidden>Reading the PDF</li>
             <li data-stage="glossary">Glossary of technical terms</li>
             <li data-stage="glossary-check">Glossary check (verifier)</li>
             <li data-stage="translate">Translating sentences</li>
@@ -236,7 +237,8 @@
 
   <!-- HELP -->
   <section id="view-help" class="view wrap" hidden>
-    <div class="view-head"><div><h2>Help</h2><p class="hint">How TAPER works. The full guide is also in <code>docs/USER_GUIDE.md</code>.</p></div></div>
+    <div class="view-head"><div><h2>Help</h2><p class="hint">How TAPER works, in your own language where a translation exists. The full guide is also in <code>docs/USER_GUIDE.md</code>.</p></div>
+      <button class="btn small" id="helpLang"></button></div>
     <div class="help-layout">
       <nav class="help-toc" id="helpToc" aria-label="Help topics"></nav>
       <div class="help-content" id="helpContent"></div>
@@ -247,7 +249,7 @@
 <div class="drawer" id="helpDrawer" hidden role="dialog" aria-modal="false" aria-labelledby="helpDrawerTitle">
   <div class="side-head"><h3 id="helpDrawerTitle">Help</h3><button class="btn small" id="helpClose">Close help</button></div>
   <div class="drawer-body help-content" id="helpDrawerBody"></div>
-  <div class="drawer-foot"><button class="link" id="helpMore">Open all help topics</button></div>
+  <div class="drawer-foot"><button class="link" id="helpMore">Open all help topics</button><button class="link" id="helpLangDrawer"></button></div>
 </div>
 <div class="pop" id="termPop" hidden role="dialog" aria-label="Technical term"></div>
 <div class="toast" id="toast" role="status" hidden></div>

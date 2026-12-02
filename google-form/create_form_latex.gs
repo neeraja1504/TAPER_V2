@@ -102,7 +102,7 @@ function createTaperLatexForm() {
       "4. In Read, click a few coloured technical terms. Try \"Show only the translation\" and \"Show both papers\" at the top of the paper.\n" +
       "5. Change the Language at the top of Read: the sample paper opens in that language at no cost.\n" +
       "6. Optional, if the study team gave you an API key: in Settings, paste the key and keep the suggested models. " +
-      "Then in Read press \"Upload a paper (.zip)\" (a paper's LaTeX source, e.g. from arXiv) and \"Translate into ...\". " +
+      "Then in Read press \"Upload a paper\" (a paper's PDF, e.g. from arXiv) and \"Translate into ...\". " +
       "It opens when the translation is finished.\n\n" +
       "Use the ? Help button whenever something is unclear. Then come back to this form."
     );

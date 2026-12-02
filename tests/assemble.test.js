@@ -103,9 +103,12 @@ test("language-specific font setup", () => {
   const hi = assembleTex(doc, { ...fakeTranslation(doc), lang: "hi" }, LEVELS[2]).tex;
   assert.match(hi, /\\newfontfamily\\taperdeva/);
   const vi = assembleTex(doc, fakeTranslation(doc), LEVELS[2]).tex;
-  assert.match(vi, /\\setmainfont\{NotoSerif\}/);
-  const files = buildProjectFiles(doc, { "main.tex": "x" }, vi, "vi", { "NotoSerif-Regular.ttf": new Uint8Array(1) });
-  assert.ok(files["taper-fonts/NotoSerif-Regular.ttf"]);
+  // a paper in LaTeX's default font keeps that look: Computer Modern Unicode has the Vietnamese letters
+  assert.match(vi, /\\setmainfont\{cmun\}\[Path=taper-fonts\//);
+  assert.match(assembleTex(doc, fakeTranslation(doc), LEVELS[2], { keepPaperFont: false }).tex, /\\setmainfont\{NotoSerif\}/);
+  const files = buildProjectFiles(doc, { "main.tex": "x" }, vi, "vi", { "cmunrm.otf": new Uint8Array(1) });
+  assert.ok(files["taper-fonts/cmunrm.otf"]);
+  assert.ok(!files["taper-fonts/NotoSerif-Regular.ttf"]);   // only the fonts that were fetched are bundled
   assert.ok(files["TAPER-README.txt"]);
 });
 

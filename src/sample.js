@@ -15,8 +15,8 @@ export const SAMPLE = {
   translations: "sample/translations/",
   pdfs: "sample/pdfs/",
   langs: ["vi", "es", "zh", "hi", "ko", "ja", "pt", "fr", "ru", "tr"],
-  version: "2026-11-18",
-  rev: 3,   // raise when the sample files change, so browsers that already hold the sample refresh it
+  version: "2026-12-02",   // also dates the bundled translations, so raising it makes browsers drop PDFs they cached from older builds
+  rev: 4,   // raise when the sample files change, so browsers that already hold the sample refresh it
   /* Levels with a pre-compiled PDF: every 5% of English sentences with terms in English,
      plus the two fully native levels. */
   hasPdf: level => (level.termMode === "english" && level.share % 5 === 0) || (level.share === 0 && ["native", "gloss"].includes(level.termMode))

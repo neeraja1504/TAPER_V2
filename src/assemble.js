@@ -152,11 +152,21 @@ export function taperPreamble(langCode, pre, opts = {}) {
   const lines = ["", "% ===== Added by TAPER (translated version; compile with XeLaTeX) ====="];
   if (!/\\usepackage\s*(\[[^\]]*\])?\s*\{[^}]*\bfontspec\b/.test(pre)) lines.push("\\usepackage[no-math]{fontspec}");
   const fp = `Path=${FONT_DIR}`;
+  /* Keep the paper's own text font wherever it has the language's letters: readers asked for the typeface the
+     paper was set in. Times and Palatino papers use TeX Gyre (no Cyrillic); papers in LaTeX's default font use
+     Computer Modern Unicode for Vietnamese, Turkish and Russian. Noto Serif is the fallback. */
+  const keep = opts.keepPaperFont !== false;
+  const times = /\{(times|mathptmx|newtxtext|txfonts|ptm|stix|stix2)\}/.test(pre), palatino = /\{(palatino|mathpazo|newpxtext|pxfonts)\}/.test(pre);
+  const gyre = name => `\\setmainfont{${name}}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]`;
+  const noto = `\\setmainfont{NotoSerif}[${fp}, Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]`;
   if (L.script === "latin-ext") {
-    lines.push(`\\setmainfont{NotoSerif}[${fp}, Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]`);
-  } else if (opts.keepPaperFont !== false) {
-    if (/\{(times|mathptmx|newtxtext|txfonts|ptm|stix|stix2)\}/.test(pre)) lines.push("\\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]");
-    else if (/\{(palatino|mathpazo|newpxtext|pxfonts|palatino)\}/.test(pre)) lines.push("\\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]");
+    if (!keep || ((times || palatino) && L.cyrillic)) lines.push(noto);
+    else if (times) lines.push(gyre("texgyretermes"));
+    else if (palatino) lines.push(gyre("texgyrepagella"));
+    else lines.push(`\\setmainfont{cmun}[${fp}, Extension=.otf, UprightFont=*rm, BoldFont=*bx, ItalicFont=*ti, BoldItalicFont=*bi]`);
+  } else if (keep) {
+    if (times) lines.push(gyre("texgyretermes"));
+    else if (palatino) lines.push(gyre("texgyrepagella"));
   }
   if (L.script === "cjk") {
     const f = L.fonts[0].file;

@@ -267,7 +267,7 @@ td.detail { white-space: normal; min-width: 240px; font-family: var(--font-mono)
 .help-content article { display: grid; gap: 10px; padding-bottom: 18px; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
 .drawer { position: fixed; right: 0; top: 0; bottom: 0; width: min(420px, 100vw); z-index: 40; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 28px rgb(0 0 0 / .18); display: flex; flex-direction: column; }
 .drawer-body { flex: 1; overflow: auto; padding: 14px 16px; }
-.drawer-foot { padding: 10px 16px; border-top: 1px solid var(--line); }
+.drawer-foot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; z-index: 50; max-width: calc(100vw - 32px); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -275,6 +275,7 @@ td.detail { white-space: normal; min-width: 240px; font-family: var(--font-mono)
 /* ---- Read: one row of controls (paper, upload, language · zoom, download), then the papers ---- */
 .toolbar #paperSel { max-width: 340px; }
 .toolbar .status:empty { display: none; }
+.toolbar .status.bad { flex: 1 1 320px; }
 .tb-tools { display: flex; align-items: center; gap: 8px; }
 .btn.disabled { opacity: .5; pointer-events: none; }
 .reader-view.drag-over { outline: 3px dashed var(--english); outline-offset: -6px; }

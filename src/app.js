@@ -6,10 +6,12 @@ import { LEVELS, TERM_MODES, levelKey, levelName, clampLevel, defaultPlan, norma
 import { PROVIDERS, callLLM, listModels } from "./providers.js";
 import { runPipeline, newTranslation, estimate } from "./pipeline.js";
 import * as P from "./prompts.js";
-import { compileProject, fetchFonts, detectLocal, summarizeLog, COMPILE_DEFAULTS } from "./compile.js";
+import { compileProject, fetchFonts, detectLocal, helperBase, summarizeLog, COMPILE_DEFAULTS } from "./compile.js";
+import { readSource, arxivId } from "./archive.js";
+import { pagePrompt, cleanPage, balanced, plainPage, takeFigures, assembleLatex, pageSetup } from "./pdfsource.js";
 import { db, local, sha256, deletePaper, deleteTranslation, storageEstimate } from "./store.js";
-import { PdfView } from "./viewer.js";
-import { TOPICS, TAB_TOPIC } from "./help.js";
+import { PdfView, pdfFirstPageText, openPdf } from "./viewer.js";
+import { TOPICS, TAB_TOPIC, topicsFor } from "./help.js";
 import { SAMPLE, sampleTranslation, samplePdfUrl } from "./sample.js";
 
 const $ = id => document.getElementById(id);
@@ -109,6 +111,7 @@ function showTab(tab, { push = true } = {}) {
   if (tab === "data") renderData();
   if (tab === "plan") { for (const id of ["pfStatus", "pfLevelStatus", "planStatus"]) $(id).replaceChildren(); renderPlanTab(); }
   if (tab === "settings") renderSettings();
+  if (tab === "help") renderHelpPage();
   if (tab === "reader") enterReader();
 }
 document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -118,19 +121,36 @@ document.addEventListener("click", e => {
 });
 addEventListener("hashchange", () => { const t = location.hash.slice(1); if (TABS.includes(t)) { $("helpDrawer").hidden = true; showTab(t, { push: false }); } });
 
-function renderHelpPage() {
-  $("helpToc").replaceChildren(...TOPICS.map(t => h("button", { "data-topic": t.id, onclick: () => { document.getElementById("help-" + t.id).scrollIntoView({ behavior: "smooth" }); markToc(t.id); } }, t.title)));
-  $("helpContent").replaceChildren(...TOPICS.map(t => h("article", { id: "help-" + t.id }, h("h3", {}, t.title), h("div", { html: t.html }))));
+/* Help is shown in the reader's own language where a translation exists (the reader-facing topics), with one
+   button to switch to English and back. */
+const helpInEnglish = () => !!local.get("helpEnglish", false);
+const helpTopics = () => helpInEnglish() ? Promise.resolve(TOPICS) : topicsFor(profile().lang);
+function helpLangLabel() { return helpInEnglish() ? `Show help in ${LANGS[profile().lang].self}` : "Show help in English"; }
+async function renderHelpPage() {
+  const topics = await helpTopics();
+  $("helpToc").replaceChildren(...topics.map(t => h("button", { "data-topic": t.id, lang: t.lang ? LANGS[t.lang].tag : "en", onclick: () => { document.getElementById("help-" + t.id).scrollIntoView({ behavior: "smooth" }); markToc(t.id); } }, t.title)));
+  $("helpContent").replaceChildren(...topics.map(t => h("article", { id: "help-" + t.id, lang: t.lang ? LANGS[t.lang].tag : "en" }, h("h3", {}, t.title), h("div", { html: t.html }))));
+  $("helpLang").textContent = $("helpLangDrawer").textContent = helpLangLabel();
 }
+async function toggleHelpLang() {
+  local.set("helpEnglish", !helpInEnglish());
+  logEvent("help-language", { english: helpInEnglish() });
+  await renderHelpPage();
+  if (!$("helpDrawer").hidden) openHelp($("helpDrawer").dataset.topic, false);
+}
+$("helpLang").onclick = $("helpLangDrawer").onclick = toggleHelpLang;
 const markToc = id => document.querySelectorAll("#helpToc button").forEach(b => b.setAttribute("aria-current", b.dataset.topic === id));
-function openHelp(id) {
-  const t = TOPICS.find(x => x.id === id) || TOPICS[0];
+async function openHelp(id, log_ = true) {
+  const topics = await helpTopics();
+  const t = topics.find(x => x.id === id) || topics[0];
   $("helpDrawerTitle").textContent = t.title;
   $("helpDrawerBody").innerHTML = t.html;
+  $("helpDrawerBody").lang = t.lang ? LANGS[t.lang].tag : "en";
+  $("helpLangDrawer").textContent = helpLangLabel();
   $("helpDrawer").hidden = false;
   $("helpDrawer").dataset.topic = t.id;
   $("helpClose").focus();
-  logEvent("help", { topic: t.id });
+  if (log_) logEvent("help", { topic: t.id, lang: t.lang || "en" });
 }
 $("headerHelp").onclick = () => openHelp(TAB_TOPIC[state.tab] || "start");
 $("helpClose").onclick = () => { $("helpDrawer").hidden = true; };
@@ -241,7 +261,7 @@ async function ensureSample(force = false) {
 
 /* ======================= read: one page to upload, pick a language, translate if needed, and read ======================= */
 const cur = { paperId: null, lang: null };                       // what the Read page shows, or offers to translate
-const pend = { files: null, hash: null, doc: null, mains: [] };  // parsed source of the paper waiting to be translated
+const pend = { files: null, hash: null, doc: null, mains: [], pdf: null };  // the paper waiting to be translated: its parsed source, or (pdf) a PDF that still has to be read
 const rd = { paperId: null, lang: null, paper: null, tr: null, doc: null, files: null, level: null, view: "split", nativePct: null, pdf: null, seq: 0, idx: null, readStart: null };
 let viewTr, viewOrig;
 function viewers() {
@@ -323,9 +343,10 @@ async function showPaper(paperId, lang) {
   const tr = await db.get("translations", `${paperId}|${cur.lang}`);
   if (tr && tr.status === "complete") { await openReader(paper, tr); return; }
   clearRd();
-  if (pend.hash !== paperId || !pend.doc) {
+  if (!paper.doc) Object.assign(pend, { files: null, hash: paperId, doc: null, mains: [], pdf: paper });   // a PDF that has not been read yet
+  else if (pend.hash !== paperId || !pend.doc) {
     const files = await readZip(paper.zip);
-    Object.assign(pend, { files, hash: paperId, doc: paper.doc, mains: findMains(files).mains });
+    Object.assign(pend, { files, hash: paperId, doc: paper.doc, mains: findMains(files).mains, pdf: null });
   }
   showOnly("panel");
   renderPanel();
@@ -334,41 +355,162 @@ $("paperSel").onchange = async e => { const id = e.target.value; showPaper(id, a
 $("rdLangSel").onchange = e => { if (!cur.paperId) return; logEvent("language", { to: e.target.value }); showPaper(cur.paperId, e.target.value); };
 
 /* ---- uploading ---- */
-async function handleZip(file) {
+/* A reader can upload the paper's PDF (TAPER then fetches its LaTeX source from arXiv), or the source itself
+   as .zip, .tar.gz / .tgz / .tar, .gz or .tex. Translation always works from the source, so that equations,
+   figures and references are kept exactly. */
+async function handleFile(file) {
   if (state.running) { toast("Wait for the current translation to finish, or stop it first."); return; }
   const st = $("zipStatus");
-  st.className = "status"; st.textContent = `Reading ${file.name}…`;
+  const say = (cls, ...kids) => { st.className = "status " + cls; st.replaceChildren(...kids); };
+  say("", `Reading ${file.name}…`);
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const files = await readZip(bytes);
-    const paths = Object.keys(files);
-    if (paths.some(x => /\.(tar\.gz|tgz|tar)$/i.test(x)) && !paths.some(x => /\.tex$/i.test(x))) throw new Error("The zip contains a .tar.gz archive. Unpack it first, then zip the folder.");
+    let sourceBytes = bytes, originalPdf = null, from = file.name, arxiv = null;
+    let src = await readSource(bytes, readZip);
+    if (src.kind === "pdf") {
+      originalPdf = new Blob([bytes], { type: "application/pdf" });
+      const got = await sourceForPdf(file.name, bytes, say);   // the paper's own LaTeX, when arXiv has it
+      arxiv = got.id;
+      src = got.bytes ? await readSource(got.bytes, readZip) : { files: null };
+      if (src.files) { sourceBytes = got.bytes; from = `arXiv:${got.id}`; }
+    }
+    if (!src.files) {
+      if (!originalPdf) throw new Error("That download holds only a PDF, not LaTeX source. Upload the PDF itself and TAPER will read it.");
+      await addPdfPaper(file.name, bytes, originalPdf, arxiv);   // no source anywhere: the model will read the PDF
+      say("");
+      return;
+    }
+    const files = src.files, paths = Object.keys(files);
     const { texMap, mains } = findMains(files);
-    const id = (await sha256(bytes)).slice(0, 16);
-    let paper = await db.get("papers", id);   // the same .zip again is recognised, so nothing is translated twice
+    if (!Object.keys(texMap).length) throw new Error("No .tex file was found in that upload.");
+    const id = (await sha256(sourceBytes)).slice(0, 16);
+    let paper = await db.get("papers", id);   // the same paper again is recognised, so nothing is translated twice
     const doc = paper ? paper.doc : parseProject(files, findMainTex(texMap));
     if (!paper) {
-      paper = { id, title: doc.title, main: doc.main, doc, zip: new Blob([bytes], { type: "application/zip" }), originalPdf: null, createdAt: new Date().toISOString() };
+      const zip = src.kind === "zip" ? new Blob([sourceBytes], { type: "application/zip" }) : await zipFiles(files);
+      paper = { id, title: doc.title, main: doc.main, doc, zip, originalPdf, source: from, createdAt: new Date().toISOString() };
       await db.put("papers", paper);
-    }
-    Object.assign(pend, { files, hash: id, doc, mains });
-    st.textContent = "";
-    logEvent("paper-loaded", { file: file.name, files: paths.length, sentences: doc.stats.sentences }, { paper: id.slice(0, 10) });
+    } else if (originalPdf && !paper.originalPdf) { paper.originalPdf = originalPdf; await db.put("papers", paper); }
+    Object.assign(pend, { files, hash: id, doc, mains, pdf: null });
+    say("");
+    logEvent("paper-loaded", { file: file.name, kind: originalPdf ? "pdf+arxiv" : src.kind, files: paths.length, sentences: doc.stats.sentences }, { paper: id.slice(0, 10) });
     await showPaper(id, await pickLang(id, cur.lang || profile().lang));
-  } catch (e) { st.className = "status bad"; st.textContent = e.message; }
+  } catch (e) { say("bad", e.message); }
 }
-$("zipInput").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) handleZip(f); };
+/* Looks for the LaTeX source that belongs to an uploaded PDF: reads its arXiv number, then downloads the source
+   through the local helper (arXiv does not let web pages fetch it directly). → { id, bytes }, either may be null. */
+async function sourceForPdf(name, bytes, say) {
+  let text = "";
+  try { text = await pdfFirstPageText(bytes); } catch { /* unreadable first page: fall back to the file name */ }
+  const id = arxivId(name, text);
+  if (!id) return { id: null, bytes: null };
+  say("", h("span", { class: "spin" }), `This is arXiv:${id}. Looking for its LaTeX source…`);
+  const base = helperBase(settings);
+  const urls = [base && !base.startsWith("file:") ? `${base}/api/arxiv?id=${encodeURIComponent(id)}` : null, `https://arxiv.org/e-print/${id}`].filter(Boolean);
+  for (const url of urls) {
+    try { const r = await fetch(url); if (r.ok) return { id, bytes: new Uint8Array(await r.arrayBuffer()) }; } catch { /* blocked or offline: try the next way */ }
+  }
+  return { id, bytes: null };
+}
+/* Stores a PDF that has no LaTeX source. It is read by the model when the reader presses Translate. */
+async function addPdfPaper(fileName, bytes, blob, arxiv) {
+  const id = (await sha256(bytes)).slice(0, 16);
+  let paper = await db.get("papers", id);
+  if (!paper) {
+    const pdf = await openPdf(bytes);
+    let title = await pdf.title(); const pages = pdf.numPages; pdf.destroy();
+    if (title.length < 4 || /^(microsoft word|untitled|paper|main)\b/i.test(title) || /\.(tex|dvi|docx?|pdf)$/i.test(title)) title = fileName.replace(/\.pdf$/i, "");
+    paper = { id, title, main: null, doc: null, zip: null, pdf: blob, originalPdf: blob, pages, arxiv, source: fileName, createdAt: new Date().toISOString() };
+    await db.put("papers", paper);
+  }
+  logEvent("paper-loaded", { file: fileName, kind: "pdf", pages: paper.pages }, { paper: id.slice(0, 10) });
+  await showPaper(id, await pickLang(id, cur.lang || profile().lang));
+}
+/* A picture of one region of a rendered page, as JPEG bytes. box = [left, top, right, bottom] as fractions. */
+function cropJpeg(canvas, [x0, y0, x1, y1]) {
+  const pad = 0.012, W = canvas.width, H = canvas.height;
+  const sx = Math.max(0, Math.floor((x0 - pad) * W)), sy = Math.max(0, Math.floor((y0 - pad) * H));
+  const sw = Math.min(W - sx, Math.ceil((x1 - x0 + 2 * pad) * W)), sh = Math.min(H - sy, Math.ceil((y1 - y0 + 2 * pad) * H));
+  const c = document.createElement("canvas"); c.width = sw; c.height = sh;
+  c.getContext("2d").drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  return new Promise((res, rej) => c.toBlob(async b => b ? res(new Uint8Array(await b.arrayBuffer())) : rej(new Error("Could not cut a figure out of the page.")), "image/jpeg", 0.9));
+}
+/* Has the model read a PDF page by page and rebuilds a LaTeX project from it (see pdfsource.js). Each page is
+   saved as soon as it is read, so stopping and resuming never reads a page twice. */
+async function readPdfPaper(paper, cfg, { signal, onProgress }) {
+  const pdf = await openPdf(new Uint8Array(await (paper.pdf || paper.originalPdf).arrayBuffer()));
+  try {
+    const total = pdf.numPages, usage = { input: 0, output: 0 };
+    paper.pdfPages = paper.pdfPages || {}; paper.pdfFigs = paper.pdfFigs || {};
+    let done = Object.keys(paper.pdfPages).length;
+    onProgress(done, total);
+    if (paper.pdfSetup === undefined) {   // copy the original's paper size, margins, columns, font size and typeface
+      const layouts = [];
+      for (let n = 1; n <= Math.min(total, 8); n++) { try { layouts.push(await pdf.layout(n)); } catch { /* skip an unreadable page */ } }
+      paper.pdfSetup = pageSetup(layouts);
+    }
+    const twoColumn = !!paper.pdfSetup?.twoColumn;
+    const todo = [];
+    for (let n = 1; n <= total; n++) if (!paper.pdfPages[n]) todo.push(n);
+    const worker = async () => {
+      while (todo.length) {
+        if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        const n = todo.shift();
+        const { canvas, text } = await pdf.page(n);
+        const image = { mime: "image/jpeg", data: canvas.toDataURL("image/jpeg", 0.85).split(",")[1] };
+        let page = null;
+        for (let attempt = 0; attempt < 2 && !page; attempt++) {
+          const r = await callLLM(cfg, { ...pagePrompt(n, total, text), images: [image] }, { signal });
+          usage.input += r.usage.input; usage.output += r.usage.output;
+          const c = cleanPage(r.text);
+          if (balanced(c.tex) && (c.tex || c.refs.length || c.title || text.trim().length < 40)) page = c;
+        }
+        // twice the answer was not valid LaTeX: keep the page's plain text rather than lose the page
+        if (!page) page = { tex: plainPage(text), cont: false, title: "", author: "", refs: [], plain: true };
+        const { tex, figs } = takeFigures(page.tex, n, twoColumn);
+        for (const f of figs) paper.pdfFigs[f.file] = await cropJpeg(canvas, f.box);
+        paper.pdfPages[n] = { ...page, tex };
+        await db.put("papers", paper);
+        onProgress(++done, total);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(3, +settings.concurrency || 2)) }, worker));
+    const pages = Array.from({ length: total }, (_, i) => paper.pdfPages[i + 1]);
+    const files = { "main.tex": new TextEncoder().encode(assembleLatex(pages, paper.title, paper.pdfSetup)), ...paper.pdfFigs };
+    const doc = parseProject(files, "main.tex");
+    if (!doc.stats.sentences) throw new Error("No text could be read from this PDF.");
+    Object.assign(paper, { zip: await zipFiles(files), doc, main: doc.main, title: doc.title || paper.title, fromPdf: true, plainPages: pages.filter(p => p.plain).length });
+    delete paper.pdfPages; delete paper.pdfFigs; delete paper.pdf;
+    await db.put("papers", paper);
+    Object.assign(pend, { files, hash: paper.id, doc, mains: [], pdf: null });
+    logEvent("pdf-read", { pages: total, tokens: usage, plainPages: paper.plainPages }, { paper: paper.id.slice(0, 10) });
+    await fillPaperControls();
+  } finally { pdf.destroy(); }
+}
+$("zipInput").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) handleFile(f); };
 {
   const zone = $("view-reader");
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
   zone.addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); zone.classList.add("drag-over"); } });
   zone.addEventListener("dragleave", e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("drag-over"); });
-  zone.addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); zone.classList.remove("drag-over"); const f = e.dataTransfer.files[0]; if (f) handleZip(f); });
+  zone.addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); zone.classList.remove("drag-over"); const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
 }
 
 /* ---- the offer to translate ---- */
 function renderPanel() {
   const d = pend.doc, name = LANGS[cur.lang].name;
+  if (!d) {   // a PDF with no LaTeX source: the model reads it first
+    const p = pend.pdf, read = Object.keys(p.pdfPages || {}).length;
+    $("trTitle").textContent = p.title;
+    $("trLead").textContent = `This paper is a PDF with no LaTeX source, so the translator model reads it first: one call per page to copy the text, equations and tables, with figures cut out of the pages. Then TAPER translates it into ${name}. The original stays beside the translation so you can check it.`;
+    const facts = [["File", `PDF, ${p.pages} page${p.pages === 1 ? "" : "s"}${read ? ` (${read} already read)` : ""}`]];
+    if (p.arxiv) facts.push(["Better", [`This is arXiv:${p.arxiv}. Its LaTeX source keeps equations and figures exact: `, h("a", { href: `https://arxiv.org/e-print/${p.arxiv}`, target: "_blank", rel: "noopener" }, "download it from arXiv"), " and upload that file instead."]]);
+    $("paperFacts").replaceChildren(...facts.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
+    $("mainRow").hidden = true; $("paperWarn").replaceChildren();
+    if (!state.running) $("progressCard").hidden = true;
+    updatePanel();
+    return;
+  }
   $("trTitle").textContent = d.title;
   $("trLead").textContent = `This paper is not in ${name} yet. TAPER translates it once. After that, opening it and changing your reading level are free.`;
   const facts = [["Text", `${d.stats.sentences} sentences, ${d.stats.words} words`], ["Files", `${d.stats.texFiles} .tex, ${d.stats.figures} figures`],
@@ -388,19 +530,23 @@ function renderPanel() {
 $("mainSel").onchange = e => { try { pend.doc = parseProject(pend.files, e.target.value); renderPanel(); } catch (err) { toast(err.message, 5000); } };
 
 async function updatePanel() {
-  if ($("trPanel").hidden || !pend.doc) return;
+  if ($("trPanel").hidden || (!pend.doc && !pend.pdf)) return;
   const verify = settings.verify !== false, tr = cfgFor("translator"), vr = cfgFor("verifier"), lang = cur.lang, name = LANGS[lang].name;
   $("modelSummary").replaceChildren("Translator: ", h("strong", {}, `${PROVIDERS[tr.provider].label} · ${tr.model || "no model chosen"}`),
     ...(verify ? [" · Verifier: ", h("strong", {}, `${PROVIDERS[vr.provider].label} · ${vr.model || "no model chosen"}`)] : [" · not checked by a verifier"]));
-  const e = estimate(pend.doc, { batchChars: settings.batchChars, verify });
-  $("estimate").textContent = `About ${e.calls} model calls, roughly ${fmtN(e.translator.input + e.translator.output + (verify ? e.verifier.input + e.verifier.output : 0))} tokens.`;
+  if (pend.doc) {
+    const e = estimate(pend.doc, { batchChars: settings.batchChars, verify });
+    $("estimate").textContent = `About ${e.calls} model calls, roughly ${fmtN(e.translator.input + e.translator.output + (verify ? e.verifier.input + e.verifier.output : 0))} tokens.`;
+  } else $("estimate").textContent = `About ${pend.pdf.pages} model calls to read the PDF, then the translation. The translator model must be one that can read images.`;
   const problem = configProblem(verify);
   const existing = await db.get("translations", `${pend.hash}|${lang}`);
-  const partial = existing && existing.status !== "complete";
+  const pagesRead = pend.doc ? 0 : Object.keys(pend.pdf.pdfPages || {}).length;
+  const partial = (existing && existing.status !== "complete") || pagesRead > 0;
   $("startBtn").textContent = partial ? `Resume translating into ${name}` : `Translate into ${name}`;
-  $("startBtn").disabled = !pend.doc.stats.sentences || !!state.running || !!problem;
+  $("startBtn").disabled = (pend.doc && !pend.doc.stats.sentences) || !!state.running || !!problem;
   const note = $("dupNote"); note.className = "status"; note.replaceChildren();
   if (problem) { note.className = "status bad"; note.append(problem + " ", h("button", { class: "link", "data-goto": "settings" }, "Open Settings")); }
+  else if (pagesRead) note.append(`${pagesRead} of ${pend.pdf.pages} pages are already read.`);
   else if (partial) note.append(`${Object.keys(existing.sents || {}).length} of ${pend.doc.stats.sentences} sentences are already done.`);
 }
 
@@ -408,36 +554,45 @@ $("startBtn").onclick = async () => {
   const lang = cur.lang, verify = settings.verify !== false;
   const problem = configProblem(verify);
   if (problem) { toast(problem, 4000); return; }
-  const doc = pend.doc, paperId = pend.hash;
+  const paperId = pend.hash;
   const paper = await db.get("papers", paperId);
   if (!paper) { toast("That paper is no longer stored in this browser."); return; }
-  if (paper.doc.main !== doc.main) { Object.assign(paper, { doc, main: doc.main, title: doc.title }); await db.put("papers", paper); }
   const translator = cfgFor("translator"), verifier = verify ? cfgFor("verifier") : cfgFor("translator");
-  let tr = await db.get("translations", `${paperId}|${lang}`);
-  if (!tr || tr.status === "complete") tr = newTranslation(doc, paperId, lang, translator, verify ? verifier : { provider: "-", model: "none" });
   const ac = new AbortController();
   state.running = { ac, paperId, lang };
   setBusy(true);
   $("cancelBtn").hidden = false; $("startBtn").disabled = true; $("progressCard").hidden = false; $("progLog").textContent = ""; $("progText").className = "status";
+  $("stageRead").hidden = !!paper.doc;
   document.querySelectorAll("#stageList li").forEach(li => li.className = "");
   const addLog = m => { $("progLog").textContent += `[${new Date().toLocaleTimeString()}] ${m}\n`; };
-  addLog(`Starting: ${doc.title} → ${LANGS[lang].name}`);
-  logEvent("translate-start", { translator: translator.model, verifier: verify ? verifier.model : null, sentences: doc.stats.sentences }, { paper: paperId.slice(0, 10), lang });
-  const order = ["glossary", "glossary-check", "translate", "verify", "done"];
+  const order = ["read", "glossary", "glossary-check", "translate", "verify", "done"];
   let lastStage = "", finished = false;
+  const show = (stage, done, total, message, extra = "") => {
+    const i = order.indexOf(stage);
+    document.querySelectorAll("#stageList li").forEach(li => { const j = order.indexOf(li.dataset.stage); li.className = j < i ? "done" : j === i ? (stage === "done" ? "done" : "active") : ""; });
+    $("progBar").style.width = (total ? 100 * done / total : 0) + "%";
+    $("progText").textContent = `${message}${total > 1 ? ` (${done}/${total})` : ""}${extra}`;
+    if (message !== lastStage) { addLog(message); lastStage = message; }
+  };
   try {
+    if (!paper.doc) {   // a PDF with no LaTeX source: the model reads it first
+      addLog(`Reading the PDF: ${paper.title}`);
+      await readPdfPaper(paper, translator, { signal: ac.signal, onProgress: (done, total) => show("read", done, total, "Reading the PDF") });
+      addLog(`Read ${paper.pages} pages: ${paper.doc.stats.sentences} sentences${paper.plainPages ? `; ${paper.plainPages} page(s) kept as plain text` : ""}.`);
+      const su = paper.pdfSetup;
+      if (su) addLog(`Page setup copied: ${(su.paperW / 72).toFixed(2)} × ${(su.paperH / 72).toFixed(2)} in, ${su.twoColumn ? "two columns" : "one column"}, ${su.fontPt}pt, ${su.family === "default" ? "the default LaTeX typeface" : su.family === "times" ? "Times" : "Palatino"}.`);
+    } else if (pend.doc && paper.doc.main !== pend.doc.main) { Object.assign(paper, { doc: pend.doc, main: pend.doc.main, title: pend.doc.title }); await db.put("papers", paper); }
+    const doc = pend.doc;
+    let tr = await db.get("translations", `${paperId}|${lang}`);
+    if (!tr || tr.status === "complete") tr = newTranslation(doc, paperId, lang, translator, verify ? verifier : { provider: "-", model: "none" });
+    addLog(`Starting: ${doc.title} → ${LANGS[lang].name}`);
+    logEvent("translate-start", { translator: translator.model, verifier: verify ? verifier.model : null, sentences: doc.stats.sentences }, { paper: paperId.slice(0, 10), lang });
     await runPipeline({
       doc, tr, translator, verifier,
       settings: { maxRetries: +settings.maxRetries, batchChars: +settings.batchChars, concurrency: +settings.concurrency, verify },
       signal: ac.signal,
       onSave: t => db.put("translations", t),
-      onProgress: pr => {
-        const i = order.indexOf(pr.stage);
-        document.querySelectorAll("#stageList li").forEach(li => { const j = order.indexOf(li.dataset.stage); li.className = j < i ? "done" : j === i ? (pr.stage === "done" ? "done" : "active") : ""; });
-        $("progBar").style.width = (pr.total ? 100 * pr.done / pr.total : 0) + "%";
-        $("progText").textContent = `${pr.message}${pr.total > 1 ? ` (${pr.done}/${pr.total})` : ""} · ${fmtN(tr.usage.input)} in / ${fmtN(tr.usage.output)} out tokens so far`;
-        if (pr.message !== lastStage) { addLog(pr.message); lastStage = pr.message; }
-      }
+      onProgress: pr => show(pr.stage, pr.done, pr.total, pr.message, ` · ${fmtN(tr.usage.input)} in / ${fmtN(tr.usage.output)} out tokens so far`)
     });
     const r = tr.report;
     addLog(`Finished: ${r.terms} terms, ${r.ok + r.fixed} sentences verified, ${r.flagged} flagged, ${r.fallback} left in English.`);
@@ -451,6 +606,7 @@ $("startBtn").onclick = async () => {
     state.running = null; setBusy(false); $("cancelBtn").hidden = true;
   }
   if (finished && cur.paperId === paperId && cur.lang === lang) { toast("Translation finished. Opening the paper…"); await showPaper(paperId, lang); }
+  else if (cur.paperId === paperId && !$("trPanel").hidden) { const keep = !$("progressCard").hidden; await showPaper(paperId, cur.lang); $("progressCard").hidden = !keep; }
   else updatePanel();
 };
 $("cancelBtn").onclick = () => state.running?.ac.abort();
@@ -516,7 +672,7 @@ async function showTranslated() {
   try {
     const files = await getFiles();
     const { tex, nativePct } = assembleTex(rd.doc, rd.tr, rd.level, { colorTerms: settings.colorTerms, keepPaperFont: settings.keepPaperFont });
-    const fonts = await fetchFonts(rd.lang, m => { status(m); paneMessage($("pdfTr"), m, true); });
+    const fonts = await fetchFonts(rd.lang, m => { status(m); paneMessage($("pdfTr"), m, true); }, tex);
     const proj = buildProjectFiles(rd.doc, files, tex, rd.lang, fonts);
     const res = await compileProject({ files: proj, main: rd.doc.main, engine: "xelatex", bib: rd.doc.bib, settings, onStatus: m => { status(m); if (seq === rd.seq) paneMessage($("pdfTr"), m, true); } });
     await db.put("renders", { id, paperId: rd.paperId, lang: rd.lang, levelKey: levelKey(rd.level), pdf: new Blob([res.pdf], { type: "application/pdf" }), nativePct, via: res.via, createdAt: new Date().toISOString() });
@@ -615,7 +771,7 @@ $("dlPdf").onclick = () => {
 async function downloadZip() {
   try {
     const { tex } = assembleTex(rd.doc, rd.tr, rd.level, { colorTerms: settings.colorTerms, keepPaperFont: settings.keepPaperFont });
-    const fonts = await fetchFonts(rd.lang, m => toast(m));
+    const fonts = await fetchFonts(rd.lang, m => toast(m), tex);
     const proj = buildProjectFiles(rd.doc, await getFiles(), tex, rd.lang, fonts);
     saveFile(`${slug(rd.paper.title)}-${rd.lang}-${levelKey(rd.level)}-latex.zip`, await zipFiles(proj));
     logEvent("download", { what: "latex" });
@@ -860,9 +1016,9 @@ $("libExport").onclick = async () => {
   if (!papers.length) { toast("There are no stored papers to back up."); return; }
   toast("Preparing the export…");
   const z = new JSZip();
-  z.file("library.json", JSON.stringify({ app: "taper", version: 2, exported: new Date().toISOString(), papers: papers.map(({ zip, originalPdf, ...m }) => m), translations: trs, quizzes }, null, 1));
+  z.file("library.json", JSON.stringify({ app: "taper", version: 2, exported: new Date().toISOString(), papers: papers.map(({ zip, originalPdf, pdf, pdfPages, pdfFigs, ...m }) => m), translations: trs, quizzes }, null, 1));
   for (const p of papers) {
-    z.file(`papers/${p.id}.zip`, p.zip);
+    if (p.zip) z.file(`papers/${p.id}.zip`, p.zip);   // a PDF that has not been read yet has no source to save
     if (p.originalPdf) z.file(`originals/${p.id}.pdf`, p.originalPdf);
   }
   saveFile(`taper-library-${stamp()}.zip`, await z.generateAsync({ type: "blob" }));

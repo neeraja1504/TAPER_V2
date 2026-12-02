@@ -2,7 +2,7 @@
 
 TAPER (Translation-Assisted Progressive English Reading) helps researchers read English papers faster while they learn to read them in English. You give it a paper's LaTeX source. It translates the paper into your language once, then shows it to you at a level that moves toward English week by week. Technical terms always come first: they stay in English from the start, because most of them only really exist in English.
 
-The same help, with pictures, is built into the app: the **? Help** button at the top right opens help for the page you are on, and there is a **Help** tab.
+The same help, with pictures, is built into the app: the **? Help** button at the top right opens help for the page you are on, and there is a **Help** tab. The topics a reader needs (getting started, reading, uploading, My plan) are shown in the reader's own language, with a button to switch to English.
 
 ---
 
@@ -32,7 +32,7 @@ The translation is on the left and the English original on the right.
 | Control | What it does |
 |---|---|
 | **Paper** | Switches between your papers. It appears once you have more than one. |
-| **Upload a paper (.zip)** | Adds a paper from its LaTeX source (section 3). |
+| **Upload a paper** | Adds a paper from its PDF or its LaTeX source (section 3). |
 | **Language** | Switches the translation. A language marked *not translated yet* opens the offer to translate the paper into it. |
 | **−  +** | Make the pages smaller or larger. Pages start at the width of their panel. |
 | **Download** | Saves the paper at your current reading level as a **PDF** or as **LaTeX source (.zip)**. The .zip includes the fonts; compile it with XeLaTeX (`latexmk -xelatex main.tex`, `tectonic main.tex`, or Overleaf with the XeLaTeX compiler). |
@@ -48,9 +48,15 @@ The sample translations were written for this demo and have not been reviewed by
 
 ## 3. Uploading and translating your own paper
 
-1. **Get the LaTeX source.** On arXiv, open the paper, choose *Other formats* (or *TeX Source*), and download the source. If it arrives as `.tar.gz`, unpack it and zip the folder.
-2. On **Read**, press **Upload a paper (.zip)** and choose the file, or drop the .zip anywhere on the page.
-3. If the paper is already translated into the language in the **Language** menu, it opens. Otherwise TAPER shows what it found (size, figures, references), which models it will use, an estimate of calls and tokens, and one button: **Translate into …**.
+On **Read**, press **Upload a paper** and choose the paper's **PDF**, or drop the file anywhere on the page. What happens next depends on the paper:
+
+| You upload | What TAPER does |
+|---|---|
+| A PDF from arXiv | Reads the arXiv number printed on the first page and fetches the paper's LaTeX source by itself. The most exact result, at no extra cost. This needs TAPER running on your computer (`python run.py`); on the website the PDF is read page by page instead. |
+| Any other PDF | The translator model reads the PDF page by page and copies out the text, equations and tables; figures are cut out of the pages. TAPER copies the paper's page size, margins, one or two columns, font size and typeface, and shrinks wide tables to fit; line and page breaks will still differ from the original. One model call per page, with a model that can read images. Small mistakes are possible, so the uploaded PDF stays beside the translation for you to check. |
+| LaTeX source | Used as it is: `.tar.gz` (what arXiv's *Download source* gives, with or without a file extension), `.zip`, `.tar`, `.gz` or `.tex`. No need to unpack or re-zip. |
+
+If the paper is already translated into the language in the **Language** menu, it opens. Otherwise TAPER shows what it found, which models it will use, an estimate of calls, and one button: **Translate into …**.
 
 ![A paper that is not translated yet](help/translate.png)
 
@@ -60,6 +66,7 @@ While it works you will see the steps:
 
 | Step | What happens |
 |---|---|
+| Reading the PDF | Only for a PDF with no LaTeX source: the model copies out each page. Pages already read are kept if you stop. |
 | Glossary | The translator lists the paper's technical terms, their standard translation and a definition in your language. Always first. |
 | Glossary check | The verifier corrects wrong translations and removes words that are not technical terms. |
 | Translating | Sentences are translated in batches. Equations, citations, references, tables and code are never translated; they are protected and put back exactly. |
@@ -164,7 +171,9 @@ Export it from **Settings → Study data** (**Download the log (CSV)** or **Down
 | The Translate button is grey | Read the message under it. Usually: Settings → paste the key for the provider you selected |
 | 401 / 403 | Key wrong, expired, or out of credit |
 | 429 | Rate limit. TAPER waits and retries; lower *Parallel requests* in Settings if it keeps happening |
-| "No main .tex file found" | The zip needs a `.tex` with `\documentclass` and `\begin{document}` |
+| "No .tex file was found" | A source upload needs a `.tex` with `\documentclass` and `\begin{document}` |
+| An arXiv PDF was read page by page | Fetching the source needs `python run.py`. On the website, download the source from arXiv and upload that file as it is |
+| Reading a PDF fails at once | The translator model must accept images. Choose one that does, or upload the LaTeX source |
 | Compile failed | Read the log excerpt shown. Convert EPS figures to PDF; use the local helper or Overleaf for unusual packages; you can always download the LaTeX source |
 | Original failed to compile | Upload the original PDF (e.g. from arXiv) with **Upload the original PDF instead** |
 | Ollama gives a network error | Start Ollama with `OLLAMA_ORIGINS=*` |
