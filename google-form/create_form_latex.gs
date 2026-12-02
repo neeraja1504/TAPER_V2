@@ -1,8 +1,9 @@
 /**
  * Creates the feedback Google Form for TAPER 2 (the LaTeX paper translator).
  * It mirrors the original TAPER form (create_form.gs, which is left unchanged): the same five pages
- * and question styles, reworded for uploading a paper, the weekly plan, the translated/original
- * PDF viewer, term popups, the library and the verifier.
+ * and question styles, reworded for the current app: one Read page (the pre-translated sample paper,
+ * uploading a paper, choosing a language, the translation beside the English original, term popups),
+ * My plan (the plan and the reading level), and the verifier that checks translations.
  *
  * How to run:
  *   1. Go to https://script.google.com and click "New project".
@@ -13,7 +14,7 @@
  */
 
 // Public link to the TAPER translator, e.g. "https://<username>.github.io/<repo-name>/".
-const TAPER_URL = "";
+const TAPER_URL = "https://neeraja1504.github.io/TAPER_V2/";
 
 const LANGUAGES = [
   "Vietnamese · Tiếng Việt",
@@ -24,10 +25,13 @@ const LANGUAGES = [
   "Japanese · 日本語",
   "Portuguese · Português",
   "French · Français",
-  "Russian · Русский"
+  "Russian · Русский",
+  "Turkish · Türkçe"
 ];
 
+// The choices under My plan → Reading level → "Papers open at".
 const LEVELS = [
+  "Follow my plan (this week's level)",
   "All native",
   "Native, English terms in brackets",
   "Native text, technical terms in English",
@@ -35,7 +39,7 @@ const LEVELS = [
   "Mixed: 50% of sentences in English",
   "Mixed: 75% of sentences in English",
   "All English",
-  "A custom (fine-tuned) level"
+  "Custom level"
 ];
 
 function createTaperLatexForm() {
@@ -45,7 +49,8 @@ function createTaperLatexForm() {
   form.setDescription(
     "TAPER (Translation-Assisted Progressive English Reading) translates an English research paper, written in LaTeX, " +
     "into your language, then moves you toward reading it in English week by week. Technical terms come first: " +
-    "they stay in English from the start. You see the translated PDF large, with the English original beside it.\n\n" +
+    "they stay in English from the start. You see the translated PDF large, with the English original beside it. " +
+    "A sample paper is already translated, so you can try it without an API key.\n\n" +
     "This form takes about 15–20 minutes. You'll answer a few questions, try the translator for about 10 minutes, " +
     "then tell us what you think. There are no right or wrong answers.\n\n" +
     "Translator: " + TAPER_URL
@@ -57,7 +62,7 @@ function createTaperLatexForm() {
   form.addSectionHeaderItem().setTitle("About you");
 
   form.addTextItem().setTitle("Participant ID")
-    .setHelpText("The ID the study team gave you, e.g. P01. Use the same ID as your TAPER reader profile.").setRequired(true);
+    .setHelpText("The ID the study team gave you, e.g. P01. Enter the same ID in TAPER under My plan → \"Name or participant ID\".").setRequired(true);
 
   form.addListItem().setTitle("What is your first language?").setRequired(true)
     .setChoiceValues(LANGUAGES.concat(["Other"]));
@@ -90,13 +95,15 @@ function createTaperLatexForm() {
     .setTitle("Try the TAPER translator")
     .setHelpText(
       "Open the translator in a new tab and spend about 10 minutes with it:\n" + TAPER_URL + "\n\n" +
-      "1. Settings: paste the API key the study team gave you (or your own) and keep the suggested models.\n" +
-      "2. My plan: enter your Participant ID and language, answer the questions and press \"Save my plan\".\n" +
-      "3. Read: the sample paper is already there. To try your own, press \"Upload a paper (.zip)\" (a paper's LaTeX source from arXiv) and then \"Translate into ...\".\n" +
-      "4. The translation is on the left, the English original on the right. Click a few coloured technical terms, " +
-      "and try the \"Show only the translation\" button at the top of the paper.\n" +
-      "5. Go to My plan and change the Reading level at least 3 times, going back to Read each time to see the paper change.\n" +
-      "6. Change the Language at the top of Read: the sample paper opens in the new language at no cost.\n\n" +
+      "1. It opens on Read with the sample paper, already translated: the translation on the left, the English original on the right.\n" +
+      "2. My plan: under \"About you\" enter your Participant ID, your native language and the other answers, then press \"Save my plan\".\n" +
+      "3. Still in My plan, change \"Papers open at\" (Reading level) at least 3 times, including \"Follow my plan\". " +
+      "Go back to Read each time to see the paper change.\n" +
+      "4. In Read, click a few coloured technical terms. Try \"Show only the translation\" and \"Show both papers\" at the top of the paper.\n" +
+      "5. Change the Language at the top of Read: the sample paper opens in that language at no cost.\n" +
+      "6. Optional, if the study team gave you an API key: in Settings, paste the key and keep the suggested models. " +
+      "Then in Read press \"Upload a paper (.zip)\" (a paper's LaTeX source, e.g. from arXiv) and \"Translate into ...\". " +
+      "It opens when the translation is finished.\n\n" +
       "Use the ? Help button whenever something is unclear. Then come back to this form."
     );
 
@@ -106,16 +113,27 @@ function createTaperLatexForm() {
   form.addMultipleChoiceItem().setTitle("How did you run TAPER?")
     .setChoiceValues(["The website (GitHub Pages)", "On my computer with python run.py", "I'm not sure"]).setRequired(true);
 
-  form.addMultipleChoiceItem().setTitle("Which paper did you translate?")
-    .setChoiceValues(["The sample paper", "A paper I chose myself", "Both", "I didn't get that far"]).setRequired(true);
+  form.addMultipleChoiceItem().setTitle("Which papers did you read?")
+    .setChoiceValues([
+      "Only the sample paper (already translated)",
+      "A paper I uploaded and translated myself",
+      "Both",
+      "I didn't get that far"
+    ]).setRequired(true);
 
-  form.addListItem().setTitle("Which language did you translate into?").setRequired(true)
+  form.addListItem().setTitle("Which language did you mostly read in?").setRequired(true)
     .setChoiceValues(LANGUAGES.concat(["None of these is my language"]));
 
-  form.addMultipleChoiceItem().setTitle("Did the translated PDF appear?")
-    .setChoiceValues(["Yes, straight away", "Yes, after waiting for the first download or trying again", "No, it failed to compile"]).setRequired(true);
+  form.addMultipleChoiceItem().setTitle("If you uploaded your own paper, did its translation appear?")
+    .setChoiceValues([
+      "Yes, without problems",
+      "Yes, after waiting for the first download or trying again",
+      "No, the translation or the PDF failed",
+      "I didn't upload a paper"
+    ]).setRequired(true);
 
-  form.addCheckboxItem().setTitle("Which translation levels did you try? (Choose all that apply)")
+  form.addCheckboxItem().setTitle("Which reading levels did you try? (Choose all that apply)")
+    .setHelpText("My plan → Reading level → \"Papers open at\".")
     .setChoiceValues(LEVELS).setRequired(true);
 
   form.addMultipleChoiceItem().setTitle("Which level felt best for reading a technical paper today?")
@@ -152,6 +170,7 @@ function createTaperLatexForm() {
       "Clicking a term to see both languages and a definition",
       "Uploading and translating my own paper",
       "Switching between my papers and languages",
+      "Downloading the translated PDF or LaTeX",
       "The ? Help button and Help page"
     ])
     .setColumns(["Not useful", "A little useful", "Useful", "Very useful", "Didn't try it"])
@@ -161,9 +180,10 @@ function createTaperLatexForm() {
     .setTitle("Do you think TAPER would help you get better at reading English over time?")
     .setBounds(1, 5).setLabels("Not at all", "Definitely").setRequired(true);
 
-  form.addScaleItem()
-    .setTitle("How much did the verifier step (a second model checking the translation) make you trust the translation?")
-    .setBounds(1, 5).setLabels("Not at all", "A lot").setRequired(true);
+  form.addMultipleChoiceItem()
+    .setTitle("TAPER has a second AI model (the verifier) check every translation. Does knowing this change how much you trust the translation?")
+    .setChoiceValues(["I trust it much more", "I trust it a little more", "No difference", "I trust it less", "I didn't know about the verifier"])
+    .setRequired(true);
 
   /* ---------- Page 4: TAPER vs an LLM ---------- */
   form.addPageBreakItem()

@@ -101,7 +101,7 @@ If a batch answer is cut off (`too_long`), the batch is split in half and retrie
 - **Preamble additions** go right before `\begin{document}`:
   - `fontspec` (with `no-math`) and `xcolor`
   - colours and the term macros
-  - per language: Noto Serif for Vietnamese and Russian; `xeCJK` with Noto Sans SC/KR/JP for Chinese, Korean and Japanese; a `\taperdeva` font family for Hindi, wrapped around Devanagari runs
+  - per language: Noto Serif for Vietnamese, Russian and Turkish; `xeCJK` with Noto Sans SC/KR/JP for Chinese, Korean and Japanese; a `\taperdeva` font family for Hindi, wrapped around Devanagari runs
   - TeX Gyre Termes or Pagella when the paper used Times or Palatino
 - **pdfTeX-only settings** are removed so the source builds with XeLaTeX: `\pdfoutput`, `\pdfminorversion`, `glyphtounicode`, and `pdftex` driver options.
 - `buildProjectFiles` = original files + flattened translated main + `taper-fonts/` + `TAPER-README.txt`.
@@ -205,7 +205,7 @@ The unit tests cover:
 
 To check real compilation, compile a downloaded LaTeX .zip from the app with `tectonic main.tex` or `latexmk -xelatex main.tex`. During development:
 
-- the sample paper was compiled in Vietnamese, Chinese, Japanese, Korean, Hindi, Spanish and Russian at several levels with Tectonic 0.17
+- the sample paper was compiled in Vietnamese, Chinese, Japanese, Korean, Hindi, Spanish, Russian and Turkish at several levels with Tectonic (0.17; Turkish with 0.15)
 - the source of arXiv 1706.03762 was compiled in Chinese with Tectonic
 - the sample paper was compiled in Vietnamese, Chinese and Hindi in the browser with BusyTeX
 - the whole UI (settings, plan, translate, reader, popups, panels, library, study data) was driven in headless Chromium with a mocked model API

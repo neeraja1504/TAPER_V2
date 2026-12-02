@@ -25,7 +25,7 @@ There are four tabs: **Read**, **My plan**, **Settings** and **Help**. Almost ev
 
 ![The Read page](help/read.png)
 
-TAPER opens on **Read**. The first time, it shows a short sample paper (*Grounding Answers in Retrieved Evidence*) that is already translated into all nine languages, so there is nothing to set up. If you ever delete every paper, the sample comes back.
+TAPER opens on **Read**. The first time, it shows a short sample paper (*Grounding Answers in Retrieved Evidence*) that is already translated into all ten languages, so there is nothing to set up. If you ever delete every paper, the sample comes back.
 
 The translation is on the left and the English original on the right.
 

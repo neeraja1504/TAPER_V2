@@ -134,3 +134,9 @@ test("a term that starts a sentence is capitalised", () => {
   assert.equal(renderNative("[[language model|языковые модели]] учатся.", idx, "english", true, "Language models learn."), "\\taperterm{t1}{en}{Language models} учатся.");
   assert.equal(renderNative("[[language model]] учится.", idx, "native", true, "x"), "\\taperterm{t1}{n}{Языковая модель} учится.");
 });
+
+test("sentence-initial terms follow each language's casing rules (Turkish i -> İ, English i -> I)", () => {
+  const idx = buildTermIndex({ terms: [{ id: "t1", en: "inference", native: "işlem" }] });
+  assert.equal(renderNative("[[inference]] yavaştır.", idx, "native", true, "Inference is slow.", "tr"), "\\taperterm{t1}{n}{İşlem} yavaştır.");
+  assert.equal(renderNative("[[inference]] yavaştır.", idx, "english", true, "x", "tr"), "\\taperterm{t1}{en}{Inference} yavaştır.");
+});

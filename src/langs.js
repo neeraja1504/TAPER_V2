@@ -20,7 +20,8 @@ export const LANGS = {
         fonts: [{ file: "NotoSansJP-Regular.otf", url: `${CJK}/JP/NotoSansJP-Regular.otf` }] },
   pt: { name: "Portuguese", self: "Português", tag: "pt", script: "latin", fonts: [] },
   fr: { name: "French", self: "Français", tag: "fr", script: "latin", fonts: [] },
-  ru: { name: "Russian", self: "Русский", tag: "ru", script: "latin-ext", fonts: NOTO_SERIF }
+  ru: { name: "Russian", self: "Русский", tag: "ru", script: "latin-ext", fonts: NOTO_SERIF },
+  tr: { name: "Turkish", self: "Türkçe", tag: "tr", script: "latin-ext", fonts: NOTO_SERIF }
 };
 
 export const langLabel = code => LANGS[code] ? `${LANGS[code].name} · ${LANGS[code].self}` : code;

@@ -111,17 +111,19 @@ function englishSurfaces(en, idx) {
   }
   return out;
 }
-export function renderNative(tr, idx, termMode, linked, en) {
+export function renderNative(tr, idx, termMode, linked, en, lang) {
   const surf = englishSurfaces(en, idx);
   let text = sanitizeTr(tr);
   // Two terms written back to back (common in Chinese/Japanese) need a space once either is in English.
   if (termMode !== "native") text = text.replace(/\]\]\[\[/g, "]] [[");
-  const cap = (s, off) => off === 0 ? s.charAt(0).toLocaleUpperCase() + s.slice(1) : s; // a term that starts the sentence
+  // A term that starts the sentence is capitalised by the rules of its own language (Turkish i -> İ, English i -> I).
+  const cap = (s, off, loc) => off === 0 ? s.charAt(0).toLocaleUpperCase(loc) + s.slice(1) : s;
+  const nloc = LANGS[lang]?.tag;
   return text.replace(TERM_MARK_RE, (m, key, form, off) => {
     const t = idx.lookup(key);
     if (!t) return escapeText(form || key);
-    const native = cap((form && form.trim()) || t.native || t.en, off);
-    const english = cap(surf.get(t.id) || t.en, off);
+    const native = cap((form && form.trim()) || t.native || t.en, off, nloc);
+    const english = cap(surf.get(t.id) || t.en, off, "en");
     if (termMode === "native") return termTex(t, "n", native, linked);
     if (termMode === "gloss") return termTex(t, "n", `${native} (${english})`, linked);
     return termTex(t, "en", english, linked);
@@ -194,7 +196,7 @@ export function assembleTex(doc, tr, level, opts = {}) {
       let text;
       if (useEn) text = renderEnglish(s.en, idx, linked);
       else {
-        text = renderNative(t.tr, idx, level.termMode, linked, s.en);
+        text = renderNative(t.tr, idx, level.termMode, linked, s.en, tr.lang);
         if (deva) text = wrapDevanagari(text);
         nativeChars += s.en.length;
       }

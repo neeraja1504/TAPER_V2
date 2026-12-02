@@ -29,7 +29,7 @@ If MacTeX/TeX Live (latexmk + XeLaTeX) or [Tectonic](https://tectonic-typesettin
 | `--cors` | Let the GitHub Pages site use this computer's LaTeX (then set Settings → Local helper address to `http://localhost:8000`) |
 | `--tex-path DIR` | Extra folder to look for latexmk / xelatex / tectonic |
 
-The app opens with a **sample paper that is already translated** into all nine languages, with ready-made PDFs, so you can try the reader with no API key. To translate your own papers:
+The app opens with a **sample paper that is already translated** into all ten languages, with ready-made PDFs, so you can try the reader with no API key. To translate your own papers:
 
 1. **Settings:** paste an API key and choose a translator and a verifier model.
 2. **My plan:** set your language and how many weeks you want, then save.
